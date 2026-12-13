@@ -46,6 +46,7 @@ video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;t
 #flash{position:absolute;left:16px;top:45%;font-size:30px;font-weight:800;text-shadow:0 2px 10px #000}
 #intro{position:absolute;inset:0;overflow:auto;padding:20px;background:var(--bg)}
 #intro p{margin:6px 0;max-width:62ch;color:#cfd8d8}
+#intro ol{padding-left:22px;margin:8px 0}#intro li{margin:6px 0}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:var(--bg)}
 .ctrl>*{flex:1 1 120px}
 .card{background:var(--card);border-radius:14px;padding:14px 16px;margin:10px 0}
@@ -89,12 +90,18 @@ ul{padding-left:20px;margin:6px 0}
       <label>Target weight (kg)<input id="g_wT" type="number" inputmode="decimal" step="0.1"></label>
       <label>Start date<input id="g_s" type="date"></label>
       <label>Reach it by<input id="g_e" type="date"></label>
-      <label>Press-ups per week<input id="g_reps" type="number" inputmode="numeric"></label>
+      <label>Total reps per week<input id="g_reps" type="number" inputmode="numeric"></label>
       <label>Training days per week<input id="g_days" type="number" inputmode="numeric" min="1" max="7"></label>
       <label>Measurement goal<select id="g_mk"><option value="">None</option><option value="waist">Waist</option><option value="chest">Chest</option><option value="arm">Arm</option><option value="thigh">Thigh</option></select></label>
       <label>Target (cm)<input id="g_mT" type="number" inputmode="decimal" step="0.5"></label>
     </div>
     <div class="row" style="margin-top:10px"><button class="pri" id="gsave">Save goals</button></div>
+  </div>
+  <h3 id="ptitle">Workout targets</h3>
+  <div class="card">
+    <div class="form" id="pform"></div>
+    <p class="dim">Pull-ups are shared: the target climbs each week from your start number to your goal. Rounds and rest apply to both of you.</p>
+    <div class="row"><button class="pri" id="psave">Save workout</button></div>
   </div>
 </section>
 
@@ -108,13 +115,13 @@ ul{padding-left:20px;margin:6px 0}
     <div id="bar"><div id="fill"></div></div>
     <div id="status">Tap Start when you're ready.</div>
     <div id="intro">
-      <h2>Press-ups</h2>
-      <p>Prop the phone on the floor about 2 metres away, side-on, with your whole body from head to feet in view.</p>
-      <p>A rep counts when your elbows bend to about 90° and straighten again with your back straight. Clean reps (deep, back dead straight) score double. Half reps or sagging hips don't count, and it says "no rep".</p>
+      <h2 id="ititle">Workout</h2>
+      <div id="ibody"></div>
       <div id="pending"></div>
     </div>
   </div>
   <div class="ctrl">
+    <select id="ex" aria-label="Exercise"><option value="workout">Today's workout</option><option value="callout">Call-out race (both of you)</option><option value="pushup">Press-ups</option><option value="squat">Goblet squats</option><option value="pullup">Pull-ups</option><option value="swing">Kettlebell swings</option><option value="curl">Bicep curls</option><option value="lunge">Reverse lunges</option><option value="tricep">Tricep extensions</option><option value="calf">Calf raises</option></select>
     <select id="mode" aria-label="Set type"><option value="0">Free set</option><option value="60">60-second set</option><option value="120">2-minute set</option></select>
     <button id="go" class="pri">Start</button>
     <button id="reset">Reset</button>
@@ -140,7 +147,9 @@ ul{padding-left:20px;margin:6px 0}
   <div id="open"></div>
   <h3>How it works</h3>
   <div class="card"><ul>
-    <li>Do a 60-second or 2-minute set. When it finishes you can send it as a challenge.</li>
+    <li>On Train, pick one exercise and a 60-second or 2-minute set. When it finishes you can send it as a challenge.</li>
+    <li>Press-ups, squats, lunges and calf raises need no gear, so you can challenge each other anywhere.</li>
+    <li><b>Call-out race:</b> on Train, pick "Call-out race". The app calls a random exercise and number, times you both one after the other, and the fastest wins.</li>
     <li>The other person has until midnight to beat it with a set of the same length.</li>
     <li>Beat it and you win; match it or fall short and the challenger wins. Miss the deadline and it's a forfeit.</li>
   </ul></div>
@@ -201,11 +210,24 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 /* ---------- data ---------- */
 const KEY='repApp.v1';
-const POINTS={pushup:{ok:1,clean:2,name:'Press-ups'}};
+const EX={
+ pushup:{n:'Press-ups',short:'press-ups',short1:'go lower',view:'Phone on the floor about 2 m away, side-on, whole body in view.',how:'Chest down until elbows are at about 90°, straight back, then push up.',m:'elbow',rest:155,work:95,half:130,clean:85,pts:[1,2],back:true,anywhere:true},
+ squat:{n:'Goblet squats',short:'goblet squats',short1:'squat deeper',view:'Side-on, about 2.5 m away, whole body in view. Hold the kettlebell at your chest.',how:'Sit down until your thighs are level with the floor, chest up, then stand tall.',m:'knee',rest:160,work:100,half:135,clean:85,pts:[1,2],anywhere:true},
+ pullup:{n:'Pull-ups',short:'pull-ups',short1:'pull higher',view:'Side-on, about 2.5 m away, phone tilted up so your hands on the bar are in view.',how:'Start from straight arms and pull until your chin is over the bar.',m:'elbow',rest:145,work:80,half:120,clean:65,pts:[4,5],chin:true},
+ swing:{n:'Kettlebell swings',short:'kettlebell swings',short1:'hinge further',view:'Side-on, about 2.5 m away, whole body in view, clear space in front.',how:'Push your hips back with a flat back, then snap them forward to stand tall. Arms just guide the bell.',m:'hip',rest:160,work:115,half:140,clean:100,pts:[1,2]},
+ curl:{n:'Bicep curls',short:'bicep curls',short1:'curl all the way',view:'Side-on, about 2 m away, from your knees up in view.',how:'Elbows tucked in, arms straight at the bottom, curl right up. No swinging.',m:'elbow',rest:145,work:60,half:100,clean:45,pts:[1,2]},
+ lunge:{n:'Reverse lunges',short:'reverse lunges',short1:'lunge lower',view:'Side-on, about 2.5 m away, whole body in view.',how:'Step back and drop until your front knee is at about 90°, then stand. Alternate legs; each leg is one rep.',m:'lunge',rest:160,work:105,half:135,clean:95,pts:[1,2],anywhere:true},
+ tricep:{n:'Overhead tricep extensions',short:'tricep extensions',short1:'lower it further',view:'Side-on, about 2 m away, from your hips up in view. One dumbbell held in both hands.',how:'Elbows pointing up, lower the dumbbell behind your head, then press it straight up.',m:'elbow',rest:150,work:80,half:115,clean:65,pts:[1,2]},
+ calf:{n:'Calf raises',short:'calf raises',short1:'rise higher',view:'Face the phone, about 2.5 m away, feet in view. Hold a wall or chair for balance.',how:'Rise all the way onto your toes, pause, then lower slowly.',m:'calf',rest:168,work:150,half:155,clean:null,pts:[1,1],anywhere:true},
+};
+const CIRCUIT=['pushup','squat','pullup','swing','curl','lunge','tricep','calf'];
 let D;
 try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 D=D||{people:[{id:'p1',name:'Player 1'},{id:'p2',name:'Player 2'}],sets:[],challenges:[],team:{goal:3000,reward:'Pizza night'},current:'p1'};
 D.body=D.body||[];
+D.workouts=D.workouts||[];
+D.sets.forEach(s=>{s.ex=s.ex||'pushup'});
+D.challenges.forEach(c=>{c.ex=c.ex||'pushup'});
 
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 const pname=id=>D.people.find(p=>p.id===id)?.name||'?';
@@ -216,8 +238,14 @@ const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate(
 const endOfDay=t=>{const d=new Date(t);d.setHours(23,59,59,999);return d.getTime()};
 const monthStart=t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),1).getTime()};
 const mine=id=>D.sets.filter(s=>s.who===id);
+const pushups=id=>mine(id).filter(s=>s.ex==='pushup');
+if(!D.plan){D.plan={rounds:3,rest:30,pull:{s:dayKey(Date.now()),from:3,to:10,weeks:8},
+  t:{p1:{pushup:10,squat:12,swing:15,curl:10,lunge:16,tricep:10,calf:15},p2:{pushup:8,squat:10,swing:12,curl:10,lunge:16,tricep:10,calf:15}}}}
+function pullTarget(){const p=D.plan.pull,wk=(Date.now()-new Date(p.s+'T00:00').getTime())/(7*864e5);return Math.round(p.from+(p.to-p.from)*Math.max(0,Math.min(1,wk/p.weeks)))}
+const targetFor=(id,ex)=>ex==='pullup'?pullTarget():(D.plan.t[id]?.[ex]||10);
+for(const k in D.goals||{})if(D.goals[k].reps===150)D.goals[k].reps=800;
 if(!D.goals){const t=new Date(),e=new Date(t);e.setMonth(e.getMonth()+2);
-  D.goals={p1:{w0:null,wT:null,s:dayKey(t),e:'',reps:150,days:4,mk:'',mT:null},p2:{w0:null,wT:null,s:dayKey(t),e:'',reps:150,days:4,mk:'',mT:null}}}
+  D.goals={p1:{w0:null,wT:null,s:dayKey(t),e:'',reps:800,days:4,mk:'',mT:null},p2:{w0:null,wT:null,s:dayKey(t),e:'',reps:800,days:4,mk:'',mT:null}}}
 
 /* ---------- streaks, handicap, badges ---------- */
 function streak(id){
@@ -235,11 +263,11 @@ function bestStreak(id){
 }
 // baseline = best single set during the person's first 7 days
 function baseline(id){
-  const s=mine(id);if(!s.length)return 0;
+  const s=pushups(id);if(!s.length)return 0;
   const t0=Math.min(...s.map(x=>x.t));
   return Math.max(...s.filter(x=>x.t<t0+7*864e5).map(x=>x.reps));
 }
-function weekBest(id,ws){const s=mine(id).filter(x=>x.t>=ws);return s.length?Math.max(...s.map(x=>x.reps)):0}
+function weekBest(id,ws){const s=pushups(id).filter(x=>x.t>=ws);return s.length?Math.max(...s.map(x=>x.reps)):0}
 function improvement(id){const b=baseline(id),w=weekBest(id,weekStart(Date.now()));return b&&w?Math.round((w-b)/b*100):null}
 
 const BADGES=[
@@ -247,8 +275,13 @@ const BADGES=[
   {k:'r100',n:'Century',d:'100 press-ups in total',f:id=>total(id)>=100},
   {k:'r500',n:'Five hundred',d:'500 press-ups in total',f:id=>total(id)>=500},
   {k:'r1000',n:'One thousand',d:'1,000 press-ups in total',f:id=>total(id)>=1000},
-  {k:'set20',n:'Twenty straight',d:'20 reps in one set',f:id=>mine(id).some(s=>s.reps>=20)},
-  {k:'set40',n:'Forty straight',d:'40 reps in one set',f:id=>mine(id).some(s=>s.reps>=40)},
+  {k:'set20',n:'Twenty straight',d:'20 press-ups in one set',f:id=>pushups(id).some(s=>s.reps>=20)},
+  {k:'set40',n:'Forty straight',d:'40 press-ups in one set',f:id=>pushups(id).some(s=>s.reps>=40)},
+  {k:'pu5',n:'Bar raiser',d:'5 pull-ups in one set',f:id=>mine(id).some(s=>s.ex==='pullup'&&s.reps>=5)},
+  {k:'pu10',n:'Pull-up ten',d:'10 pull-ups in one set',f:id=>mine(id).some(s=>s.ex==='pullup'&&s.reps>=10)},
+  {k:'w1',n:'Full workout',d:'Finish a whole circuit',f:id=>D.workouts.some(w=>w.who===id)},
+  {k:'w10',n:'Ten workouts',d:'Finish 10 circuits',f:id=>D.workouts.filter(w=>w.who===id).length>=10},
+  {k:'w25',n:'Twenty-five',d:'Finish 25 circuits',f:id=>D.workouts.filter(w=>w.who===id).length>=25},
   {k:'clean',n:'Clean set',d:'A set of 10+ with every rep clean',f:id=>mine(id).some(s=>s.reps>=10&&s.clean===s.reps)},
   {k:'s3',n:'On a roll',d:'3-day streak',f:id=>bestStreak(id)>=3},
   {k:'s7',n:'Perfect week',d:'7-day streak',f:id=>bestStreak(id)>=7},
@@ -258,7 +291,7 @@ const BADGES=[
   {k:'imp25',n:'Getting stronger',d:'Beat your starting best by 25%',f:id=>(improvement(id)??0)>=25},
   {k:'team',n:'Team player',d:'Hit the team goal together',f:()=>teamTotal()>=D.team.goal},
 ];
-const total=id=>mine(id).reduce((a,s)=>a+s.reps,0);
+const total=id=>pushups(id).reduce((a,s)=>a+s.reps,0);
 const teamTotal=()=>D.sets.filter(s=>s.t>=monthStart(Date.now())).reduce((a,s)=>a+s.reps,0);
 
 /* ---------- challenges ---------- */
@@ -277,12 +310,12 @@ function renderWho(){
 }
 function renderPending(){
   const o=openFor(D.current);
-  $('pending').innerHTML=o.length?`<div class="card"><b>${esc(pname(o[0].from))} has challenged you</b><br>Beat ${o[0].score} press-ups in ${o[0].secs} seconds before midnight.<div class="row" style="margin-top:8px"><button class="pri" id="accept">Take the challenge</button></div></div>`:'';
-  if(o.length)$('accept').onclick=()=>{$('mode').value=String(o[0].secs);start()};
+  $('pending').innerHTML=o.length?`<div class="card"><b>${esc(pname(o[0].from))} has challenged you</b><br>Beat ${o[0].score} ${EX[o[0].ex].short} in ${o[0].secs} seconds before midnight.<div class="row" style="margin-top:8px"><button class="pri" id="accept">Take the challenge</button></div></div>`:'';
+  if(o.length)$('accept').onclick=()=>{$('ex').value=o[0].ex;$('mode').value=String(o[0].secs);renderIntro();start()};
 }
 function renderLeague(){
   const ws=weekStart(Date.now()),we=new Date(ws+6*864e5);
-  $('weekLbl').textContent=`Week of ${new Date(ws).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})} – ${we.toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}. Resets every Monday. Clean reps score 2, other good reps 1.`;
+  $('weekLbl').textContent=`Week of ${new Date(ws).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})} – ${we.toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}. Resets every Monday. Each good rep scores 1 and a clean rep 2; pull-ups score 4, or 5 clean.`;
   const pts=D.people.map(p=>({p,v:mine(p.id).filter(s=>s.t>=ws).reduce((a,s)=>a+s.points,0)})).sort((a,b)=>b.v-a.v);
   const max=Math.max(1,...pts.map(x=>x.v));
   $('table').innerHTML=pts.map((x,i)=>`<div class="who"><b>${i===0&&x.v>0?'🏆 ':''}${esc(x.p.name)}</b><div class="track"><i style="width:${x.v/max*100}%"></i></div><b>${x.v}</b></div>`).join('');
@@ -292,15 +325,15 @@ function renderLeague(){
   const tt=teamTotal(),g=D.team.goal;
   $('team').innerHTML=`<div class="big">${tt.toLocaleString('en-NZ')} <span class="dim">of ${g.toLocaleString('en-NZ')} this month</span></div><div class="track"><i style="width:${Math.min(100,tt/g*100)}%"></i></div><div class="dim">${tt>=g?'Goal hit! Reward: ':'Reward when you get there: '}${esc(D.team.reward)}</div>`;
   const recent=D.sets.slice(-12).reverse();
-  $('log').innerHTML=recent.length?recent.map(s=>`<div>${new Date(s.t).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short'})} · <b>${esc(pname(s.who))}</b> · ${s.reps} press-ups${s.secs?` in ${s.secs}s`:''} · ${s.clean} clean${s.nos?` · ${s.nos} no-reps`:''}</div>`).join(''):'<span class="dim">No sets yet.</span>';
+  $('log').innerHTML=recent.length?recent.map(s=>`<div>${new Date(s.t).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short'})} · <b>${esc(pname(s.who))}</b> · ${s.reps} ${EX[s.ex].short}${s.secs?` in ${s.secs}s`:''} · ${s.clean} clean${s.nos?` · ${s.nos} no-reps`:''}</div>`).join(''):'<span class="dim">No sets yet.</span>';
 }
 function renderChal(){
   expireChallenges();save();
   $('record').innerHTML=D.people.map(p=>`<div class="who"><b>${esc(p.name)}</b><span>${wins(p.id)} won · ${losses(p.id)} lost</span><span></span></div>`).join('');
   const o=D.challenges.filter(c=>c.status==='open');
-  $('open').innerHTML=o.length?o.map(c=>`<div class="card"><b>${esc(pname(c.from))} → ${esc(pname(c.to))}</b>: beat ${c.score} press-ups in ${c.secs}s by midnight ${new Date(c.deadline).toLocaleDateString('en-NZ',{weekday:'short'})}</div>`).join(''):'<div class="card dim">None open. Do a timed set to send one.</div>';
+  $('open').innerHTML=o.length?o.map(c=>`<div class="card"><b>${esc(pname(c.from))} → ${esc(pname(c.to))}</b>: beat ${c.score} ${EX[c.ex].short} in ${c.secs}s by midnight ${new Date(c.deadline).toLocaleDateString('en-NZ',{weekday:'short'})}</div>`).join(''):'<div class="card dim">None open. Do a timed set to send one.</div>';
   const d=D.challenges.filter(c=>c.status==='done').slice(-10).reverse();
-  $('past').innerHTML=d.length?d.map(c=>`<div>${esc(pname(c.from))} ${c.score} v ${esc(pname(c.to))} ${c.reply??'–'} (${c.secs}s) · <b>${esc(pname(c.winner))} won</b>${c.note?' ('+c.note+')':''}</div>`).join(''):'<span class="dim">No results yet.</span>';
+  $('past').innerHTML=d.length?d.map(c=>c.callout?`<div>Call-out, ${c.target} ${EX[c.ex].short}: ${esc(pname(c.from))} ${c.score==null?'DNF':c.score.toFixed(1)+'s'} v ${esc(pname(c.to))} ${c.reply==null?'DNF':c.reply.toFixed(1)+'s'} · <b>${esc(pname(c.winner))} won</b></div>`:`<div>${esc(pname(c.from))} ${c.score} v ${esc(pname(c.to))} ${c.reply??'–'} (${EX[c.ex].short}, ${c.secs}s) · <b>${esc(pname(c.winner))} won</b>${c.note?' ('+c.note+')':''}</div>`).join(''):'<span class="dim">No results yet.</span>';
 }
 function renderBadges(){
   $('streaks').innerHTML=D.people.map(p=>`<div class="card"><div class="dim">${esc(p.name)}'s streak</div><div class="big">${streak(p.id)} day${streak(p.id)===1?'':'s'}</div><div class="dim">Best ${bestStreak(p.id)}</div></div>`).join('');
@@ -360,6 +393,44 @@ $('badd').onclick=()=>{
   $('badd').textContent='Saved';setTimeout(()=>$('badd').textContent='Save entry',1200);
   renderBody();
 };
+/* ---------- train intro + plan editor ---------- */
+function renderIntro(){
+  const c=$('ex').value,id=D.current;
+  if(c==='callout'){
+    $('ititle').textContent='Call-out race';
+    $('ibody').innerHTML=`<p>Tap <b>Call it!</b> and the app picks a random exercise and a number and calls it out. ${esc(pname(id))} goes first (switch who's first at the top) while it times you. Then it hands over to ${esc(pname(other(id)))} for the same one.</p><p>Fastest to the number wins, and the result goes on your head-to-head record. You get 5 seconds to get into position, and 10 seconds to swap over.</p><p class="dim">Have the kettlebell, dumbbells and the pull-up bar handy, since it can pick any of the 8 exercises.</p>`;
+    return;
+  }
+  if(c==='workout'){
+    const reps=CIRCUIT.reduce((a,k)=>a+targetFor(id,k),0),mins=Math.round((reps*3+CIRCUIT.length*(D.plan.rest+6))*D.plan.rounds/60);
+    $('ititle').textContent=`${pname(id)}'s workout`;
+    $('ibody').innerHTML=`<p>${D.plan.rounds} rounds of this circuit, ${D.plan.rest} seconds' rest between exercises, about ${mins} minutes. Each set stops by itself when you hit the target, then the rest timer runs and it tells you what's next. Hands-free once you press Start.</p>
+      <ol>${CIRCUIT.map(k=>`<li><b>${EX[k].n}</b> × ${targetFor(id,k)}<br><span class="dim">${EX[k].view}</span></li>`).join('')}</ol>
+      <p class="dim">Move the phone when the view changes (curls and calf raises especially). Change the targets on Home.</p>`;
+  }else{
+    const e=EX[c];
+    $('ititle').textContent=e.n;
+    $('ibody').innerHTML=`<p><b>Set up:</b> ${e.view}</p><p><b>A rep:</b> ${e.how}</p><p class="dim">Clean reps score extra. Half reps don't count, and it says "no rep".${e.anywhere?' Good one for challenges: no gear needed.':''}</p>`;
+  }
+}
+function renderPlan(){
+  const t=D.plan.t[D.current]||{};
+  $('ptitle').textContent=`${pname(D.current)}'s workout targets (per round)`;
+  $('pform').innerHTML=CIRCUIT.filter(k=>k!=='pullup').map(k=>`<label>${EX[k].n}<input id="t_${k}" type="number" inputmode="numeric" min="1" value="${t[k]??''}"></label>`).join('')+
+    `<label>Rounds<input id="t_rounds" type="number" inputmode="numeric" min="1" max="6" value="${D.plan.rounds}"></label>
+     <label>Rest (seconds)<input id="t_rest" type="number" inputmode="numeric" min="10" max="120" value="${D.plan.rest}"></label>
+     <label>Pull-ups to start<input id="t_pf" type="number" inputmode="numeric" min="1" value="${D.plan.pull.from}"></label>
+     <label>Pull-up goal<input id="t_pt" type="number" inputmode="numeric" min="1" value="${D.plan.pull.to}"></label>
+     <label>Weeks to get there<input id="t_pw" type="number" inputmode="numeric" min="1" value="${D.plan.pull.weeks}"></label>`;
+}
+$('psave').onclick=()=>{
+  const n=(k,d)=>{const v=parseInt($(k).value);return isNaN(v)||v<1?d:v};
+  const t=D.plan.t[D.current]=D.plan.t[D.current]||{};
+  CIRCUIT.filter(k=>k!=='pullup').forEach(k=>t[k]=n('t_'+k,t[k]||10));
+  D.plan.rounds=n('t_rounds',3);D.plan.rest=n('t_rest',30);
+  const p=D.plan.pull;p.from=n('t_pf',p.from);p.to=n('t_pt',p.to);p.weeks=n('t_pw',p.weeks);
+  save();renderAll();$('psave').textContent='Saved';setTimeout(()=>$('psave').textContent='Save workout',1200);
+};
 /* ---------- home ---------- */
 const DAY=864e5;
 function latestWeight(id,sinceStr){const r=bodyOf(id).filter(b=>b.weight!=null&&(!sinceStr||b.date>=sinceStr));return r.length?r[r.length-1]:null}
@@ -372,9 +443,15 @@ function renderHome(){
   const bar=(v,t)=>`<div class="track"><i style="width:${t?Math.min(100,v/t*100):0}%"></i></div>`;
   const cards=[];
   // weekly targets
-  cards.push(`<div class="card"><div class="bigrow"><b>Press-ups</b><span><span class="big">${reps}</span> <span class="dim">/ ${g.reps||'–'}</span></span></div>${bar(reps,g.reps)}
+  cards.push(`<div class="card"><div class="bigrow"><b>Reps (all exercises)</b><span><span class="big">${reps}</span> <span class="dim">/ ${g.reps||'–'}</span></span></div>${bar(reps,g.reps)}
     <div class="bigrow"><b>Training days</b><span><span class="big">${days}</span> <span class="dim">/ ${g.days||'–'}</span></span></div>${bar(days,g.days)}
     <div class="dim">${g.reps&&reps<g.reps?`${g.reps-reps} to go, about ${Math.ceil((g.reps-reps)/daysLeft)} a day`:g.reps?'Weekly target hit!':''}</div></div>`);
+  // workouts + pull-ups
+  const wkN=D.workouts.filter(w=>w.who===id&&w.t>=ws).length;
+  const pu=mine(id).filter(s=>s.ex==='pullup'),puBest=pu.length?Math.max(...pu.map(s=>s.reps)):0,pl=D.plan.pull,pend=new Date(new Date(pl.s+'T12:00').getTime()+pl.weeks*7*DAY);
+  cards.push(`<div class="card"><div class="bigrow"><b>Full workouts this week</b><span class="big">${wkN}</span></div>
+    <div class="bigrow" style="margin-top:8px"><b>Pull-ups</b><span class="dim">${pl.from} → ${pl.to} by ${pend.toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}</span></div>
+    <div class="bigrow"><span>Best set <b class="big">${puBest}</b></span><span>This week's target <b>${pullTarget()}</b> a round</span></div>${bar(puBest,pl.to)}</div>`);
   // weight goal
   if(g.w0&&g.wT&&g.e){
     const s=new Date(g.s+'T00:00').getTime(),e=new Date(g.e+'T23:59').getTime();
@@ -398,7 +475,7 @@ function renderHome(){
   }
   // challenges
   const oc=D.challenges.filter(c=>c.status==='open'&&(c.to===id||c.from===id));
-  cards.push(`<div class="card"><b>Challenges</b>${oc.length?oc.map(c=>`<div>${c.to===id?`${esc(pname(c.from))} wants you to beat <b>${c.score}</b> in ${c.secs}s, by midnight`:`Waiting on ${esc(pname(c.to))} to beat your ${c.score}`}</div>`).join(''):'<div class="dim">None open. Do a timed set and send one.</div>'}
+  cards.push(`<div class="card"><b>Challenges</b>${oc.length?oc.map(c=>`<div>${c.to===id?`${esc(pname(c.from))} wants you to beat <b>${c.score}</b> ${EX[c.ex].short} in ${c.secs}s, by midnight`:`Waiting on ${esc(pname(c.to))} to beat your ${c.score} ${EX[c.ex].short}`}</div>`).join(''):'<div class="dim">None open. Do a timed set and send one.</div>'}
     <div class="dim">Record: ${wins(id)} won · ${losses(id)} lost</div></div>`);
   // league + team
   const pts=D.people.map(p=>({p,v:mine(p.id).filter(s=>s.t>=ws).reduce((a,s)=>a+s.points,0)})).sort((a,b)=>b.v-a.v);
@@ -415,7 +492,7 @@ $('gsave').onclick=()=>{
   D.goals[D.current]={w0:n('g_w0'),wT:n('g_wT'),s:$('g_s').value||todayStr(),e:$('g_e').value,reps:n('g_reps'),days:n('g_days'),mk:$('g_mk').value,mT:n('g_mT')};
   save();renderHome();$('gsave').textContent='Saved';setTimeout(()=>$('gsave').textContent='Save goals',1200);
 };
-function renderAll(){renderHome();renderWho();renderPending();renderLeague();renderChal();renderBody();renderBadges()}
+function renderAll(){renderIntro();renderPlan();renderHome();renderWho();renderPending();renderLeague();renderChal();renderBody();renderBadges()}
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));
@@ -430,15 +507,15 @@ $('save').onclick=()=>{
 
 /* ---------- camera + counting ---------- */
 const vid=$('vid'),cv=$('cv'),ctx=cv.getContext('2d'),st=$('status'),cnt=$('count'),fill=$('fill');
-let landmarker=null,running=false,lastT=-1,stream=null,wake=null,lastSeen=0,endAt=0,tick=null;
-let S; // current set state
-const DOWN=95,UP=155,HALF=130,BACK_OK=150,BACK_CLEAN=165,DEEP=85;
-const newSet=()=>({reps:0,clean:0,nos:0,points:0,phase:'up',minE:180,minB:180,smooth:null});
+let CO=null,landmarker=null,camOnFlag=false,lastT=-1,stream=null,wake=null,lastSeen=0,endAt=0,tick=null,restTimer=null,W=null,cur='pushup',busy=false;
+let S;
+const newSet=()=>({reps:0,clean:0,nos:0,points:0,phase:'up',minE:180,minB:180,smooth:null,chin:false,base:null,counting:false});
 S=newSet();
 
 const say=t=>{try{const u=new SpeechSynthesisUtterance(String(t));u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
 const ang=(a,b,c)=>{const r=Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x);let d=Math.abs(r*180/Math.PI);return d>180?360-d:d};
 const flash=(t,c)=>{$('flash').textContent=t;$('flash').style.color=c;clearTimeout(flash.h);flash.h=setTimeout(()=>$('flash').textContent='',900)};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function load(){
   st.textContent='Loading the body-tracking model (first time takes a few seconds)…';
@@ -448,66 +525,150 @@ async function load(){
   const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:d},runningMode:'VIDEO',numPoses:1});
   try{landmarker=await PoseLandmarker.createFromOptions(fs,opts('GPU'))}catch(e){landmarker=await PoseLandmarker.createFromOptions(fs,opts('CPU'))}
 }
-
-async function start(){
-  if(running)return;
-  $('intro').style.display='none';
-  S=newSet();cnt.textContent='0';
+async function camOn(){
+  if(camOnFlag)return true;
   try{
     if(!landmarker)await load();
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
     vid.srcObject=stream;await vid.play();
     try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
-  }catch(e){
-    st.textContent='Could not start: '+(e.message||e)+'. Check the camera is allowed for this page.';
-    $('intro').style.display='block';return;
-  }
-  const secs=+$('mode').value;
-  running=true;$('go').textContent='Stop';
-  if(secs){ // countdown then timed set
-    S.counting=false;
-    for(const n of [3,2,1]){$('timer').textContent=n;say(n);await new Promise(r=>setTimeout(r,1000));if(!running)return}
-    say('Go');endAt=Date.now()+secs*1000;S.counting=true;
-    tick=setInterval(()=>{const left=Math.ceil((endAt-Date.now())/1000);$('timer').textContent=left+'s';if(left===10)say('Ten seconds');if(left<=0)stop()},250);
-  }else{S.counting=true;say('Ready');$('timer').textContent=''}
-  st.textContent='Get side-on so your whole body is in view.';
-  requestAnimationFrame(loop);
+  }catch(e){st.textContent='Could not start: '+(e.message||e)+'. Check the camera is allowed for this page.';return false}
+  camOnFlag=true;$('intro').style.display='none';requestAnimationFrame(loop);return true;
+}
+function camOff(){
+  camOnFlag=false;stream?.getTracks().forEach(t=>t.stop());stream=null;
+  try{wake?.release()}catch(e){}wake=null;
+  ctx.clearRect(0,0,cv.width,cv.height);$('intro').style.display='block';
+}
+const choice=()=>$('ex').value;
+const curTarget=()=>W?targetFor(D.current,cur):CO?CO.target:0;
+function syncControls(){
+  const wk=choice()==='workout'||choice()==='callout',active=camOnFlag;
+  $('mode').style.display=wk?'none':'';
+  $('go').textContent=!active?(choice()==='callout'?'Call it!':wk?'Start workout':'Start'):(W&&W.resting?'Skip rest':(wk?'Finish set':'Stop'));
+  $('reset').textContent=active&&(W||CO)?'End':'Reset';
+  $('ex').disabled=$('mode').disabled=active;
 }
 
-function stop(){
-  if(!running)return;
-  running=false;clearInterval(tick);$('timer').textContent='';$('go').textContent='Start';
-  stream?.getTracks().forEach(t=>t.stop());stream=null;
-  try{wake?.release()}catch(e){}
-  const secs=+$('mode').value,done=!secs||Date.now()>=endAt-300;
-  if(S.reps>0)finishSet(secs&&done?secs:0);
-  else st.textContent='Stopped. No reps counted.';
-  $('intro').style.display='block';renderAll();
+/* begin one set of exercise cur, with a 3-2-1 countdown */
+async function beginSet(){
+  S=newSet();cnt.textContent='0';fill.style.height='0';
+  const e=EX[cur],tgt=curTarget();
+  st.textContent=`${CO?pname(D.current)+': ':''}${e.n}${tgt?` — target ${tgt}`:''}. ${e.view}`;
+  busy=true;
+  for(const n of [3,2,1]){$('timer').textContent=n;say(n);await wait(1000);if(!camOnFlag){busy=false;return}}
+  busy=false;
+  const secs=W||CO?0:+$('mode').value;
+  say('Go');S.counting=true;S.t0=Date.now();$('timer').textContent=tgt?`/${tgt}`:'';
+  if(secs){endAt=Date.now()+secs*1000;clearInterval(tick);
+    tick=setInterval(()=>{const left=Math.ceil((endAt-Date.now())/1000);$('timer').textContent=left+'s';if(left===10)say('Ten seconds');if(left<=0){clearInterval(tick);endSet(true)}},250)}
+  syncControls();
+}
+
+async function start(){
+  if(!(await camOn()))return;
+  if(choice()==='workout'){
+    W={round:1,i:0,resting:false,reps:0,points:0};
+    cur=CIRCUIT[0];
+    say(`Workout. ${D.plan.rounds} rounds. First up, ${EX[cur].short}`);
+  }else if(choice()==='callout'){
+    W=null;
+    const pool=CIRCUIT;cur=pool[Math.floor(Math.random()*pool.length)];
+    const opts=cur==='pullup'?[3,4,5]:cur==='lunge'?[16,20,24]:[10,12,15,20];
+    CO={target:opts[Math.floor(Math.random()*opts.length)],turn:0,times:[],first:D.current};
+    st.textContent=`Call-out: ${CO.target} ${EX[cur].short}! ${pname(D.current)} first. ${EX[cur].view}`;
+    say(`Call out. ${CO.target} ${EX[cur].short}. ${pname(D.current)}, you're first`);
+    syncControls();await wait(5000);if(!camOnFlag)return;
+    return beginSet();
+  }else{W=null;cur=choice()}
+  syncControls();
+  await wait(1200);
+  beginSet();
+}
+
+/* end the current set: record it, then rest/advance (workout) or stop the camera */
+function endSet(timeUp){
+  if(!S.counting&&!W)return;
+  S.counting=false;clearInterval(tick);
+  const secs=!W&&+$('mode').value&&timeUp?+$('mode').value:0;
+  if(S.reps>0)finishSet(secs);
+  if(W){W.reps+=S.reps;W.points+=S.points;nextInWorkout()}
+  else if(CO)nextCallout(S.reps>=CO.target?(Date.now()-S.t0)/1000:null);
+  else{camOff();$('timer').textContent='';if(!S.reps)st.textContent='Stopped. No reps counted.';renderAll()}
+  syncControls();
+}
+
+function nextInWorkout(){
+  W.i++;
+  if(W.i>=CIRCUIT.length){W.i=0;W.round++}
+  if(W.round>D.plan.rounds){
+    D.workouts.push({who:D.current,t:Date.now(),reps:W.reps,points:W.points});save();
+    const msg=`Workout done! ${W.reps} reps and ${W.points} points.`;
+    W=null;camOff();$('timer').textContent='';st.textContent=msg;say('Workout complete. Great work');
+    $('pending').innerHTML=`<div class="card"><b>${esc(msg)}</b></div>`;renderAll();syncControls();return;
+  }
+  cur=CIRCUIT[W.i];
+  const e=EX[cur],tgt=targetFor(D.current,cur);
+  W.resting=true;syncControls();
+  let left=D.plan.rest;
+  st.textContent=`Rest. Next: ${e.n}, ${tgt} reps (round ${W.round} of ${D.plan.rounds}). ${e.view}`;
+  say(`Rest. Next, ${e.short}, ${tgt}`);
+  $('count').textContent='Rest';
+  clearInterval(restTimer);
+  $('timer').textContent=left+'s';
+  restTimer=setInterval(()=>{left--;$('timer').textContent=left+'s';if(left<=0)endRest()},1000);
+}
+async function nextCallout(time){
+  CO.times.push(time);
+  const tx=t=>t==null?'did not finish':t.toFixed(1)+' seconds';
+  if(CO.turn===0){
+    CO.turn=1;D.current=other(D.current);save();renderWho();
+    st.textContent=`${pname(CO.first)}: ${tx(time)}. Now ${pname(D.current)}: ${CO.target} ${EX[cur].short}. Get into position.`;
+    say(`${tx(time)}. ${pname(D.current)}, your turn. ${CO.target} ${EX[cur].short}`);
+    cnt.textContent='';$('timer').textContent='';
+    await wait(10000);if(!CO||!camOnFlag)return;
+    return beginSet();
+  }
+  const [a,b]=CO.times,A=CO.first,B=other(A);
+  const winner=a==null&&b==null?null:b==null?A:a==null?B:(b<a?B:A);
+  if(winner)D.challenges.push({id:Date.now(),from:A,to:B,ex:cur,secs:0,callout:true,target:CO.target,score:a,reply:b,winner,status:'done',deadline:Date.now()});
+  save();
+  const msg=winner?`${pname(winner)} wins the call-out! ${pname(A)} ${tx(a)}, ${pname(B)} ${tx(b)}.`:'Nobody finished that one.';
+  say(winner?`${pname(winner)} wins`:'No winner');
+  CO=null;camOff();$('timer').textContent='';st.textContent=msg;
+  $('pending').innerHTML=`<div class="card"><b>${esc(msg)}</b></div>`;renderAll();syncControls();
+}
+function endRest(){clearInterval(restTimer);if(!W)return;W.resting=false;syncControls();beginSet()}
+function endWorkout(){
+  clearInterval(restTimer);clearInterval(tick);
+  if(S.counting&&S.reps>0)finishSet(0);
+  S.counting=false;W=null;camOff();$('timer').textContent='';st.textContent='Workout ended early. Sets you finished are saved.';
+  renderAll();syncControls();
 }
 
 function finishSet(secs){
   const before=new Set(BADGES.filter(b=>b.f(D.current)).map(b=>b.k));
-  const set={who:D.current,t:Date.now(),ex:'pushup',reps:S.reps,clean:S.clean,nos:S.nos,points:S.points,secs};
+  const e=EX[cur];
+  const set={who:D.current,t:Date.now(),ex:cur,reps:S.reps,clean:S.clean,nos:S.nos,points:S.points,secs};
   D.sets.push(set);
-  let msg=`${S.reps} press-ups, ${S.clean} clean, ${S.points} points.`;
-  // answer an open challenge
+  let msg=`${S.reps} ${e.short}, ${S.clean} clean, ${S.points} points.`;
   expireChallenges();
-  const c=secs&&D.challenges.find(c=>c.status==='open'&&c.to===D.current&&c.secs===secs);
+  const c=secs&&D.challenges.find(c=>c.status==='open'&&c.to===D.current&&c.secs===secs&&(c.ex||'pushup')===cur);
   if(c){c.reply=S.reps;c.status='done';c.winner=S.reps>c.score?D.current:c.from;msg+=c.winner===D.current?` You beat ${pname(c.from)}'s ${c.score}!`:` ${pname(c.from)}'s ${c.score} stands.`;say(c.winner===D.current?'You win the challenge':'Challenge lost')}
   save();
   const fresh=BADGES.filter(b=>b.f(D.current)&&!before.has(b.k));
   if(fresh.length)msg+=' New badge: '+fresh.map(b=>b.n).join(', ')+'.';
   st.textContent=msg;
-  // offer to send a challenge after a timed set
   const pend=$('pending');
   if(secs&&!c){
-    pend.innerHTML=`<div class="card"><b>${msg}</b><div class="row" style="margin-top:8px"><button class="pri" id="send">Challenge ${esc(pname(other(D.current)))} to beat ${S.reps}</button></div></div>`;
-    $('send').onclick=()=>{D.challenges.push({id:Date.now(),from:D.current,to:other(D.current),secs,score:set.reps,deadline:endOfDay(Date.now()),status:'open'});save();pend.innerHTML=`<div class="card">Challenge sent. ${esc(pname(other(D.current)))} has until midnight.</div>`};
-  }else pend.innerHTML=`<div class="card"><b>${esc(msg)}</b></div>`;
+    pend.innerHTML=`<div class="card"><b>${esc(msg)}</b><div class="row" style="margin-top:8px"><button class="pri" id="send">Challenge ${esc(pname(other(D.current)))} to beat ${S.reps} ${e.short}</button></div></div>`;
+    const ex=cur;
+    $('send').onclick=()=>{D.challenges.push({id:Date.now(),from:D.current,to:other(D.current),ex,secs,score:set.reps,deadline:endOfDay(Date.now()),status:'open'});save();pend.innerHTML=`<div class="card">Challenge sent. ${esc(pname(other(D.current)))} has until midnight.</div>`};
+  }else if(!W)pend.innerHTML=`<div class="card"><b>${esc(msg)}</b></div>`;
 }
 
 function loop(){
-  if(!running)return;
+  if(!camOnFlag)return;
   if(vid.currentTime!==lastT&&vid.videoWidth){
     lastT=vid.currentTime;
     const res=landmarker.detectForVideo(vid,performance.now());
@@ -515,50 +676,80 @@ function loop(){
     ctx.clearRect(0,0,cv.width,cv.height);
     const p=res.landmarks?.[0];
     if(p){lastSeen=performance.now();draw(p);if(S.counting)count(p)}
-    else if(performance.now()-lastSeen>1500)st.textContent='Can\'t see you — step back so your whole body is in frame.';
+    else if(S.counting&&performance.now()-lastSeen>1500)st.textContent='Can\'t see you — step back so your whole body is in frame.';
   }
   requestAnimationFrame(loop);
 }
 function draw(p){
-  const W=cv.width,H=cv.height,L=[[11,13],[13,15],[12,14],[14,16],[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
-  ctx.lineWidth=Math.max(3,W/160);ctx.strokeStyle='#ffe600';
-  L.forEach(([a,b])=>{if(p[a].visibility>.4&&p[b].visibility>.4){ctx.beginPath();ctx.moveTo(p[a].x*W,p[a].y*H);ctx.lineTo(p[b].x*W,p[b].y*H);ctx.stroke()}});
+  const W2=cv.width,H=cv.height,L=[[11,13],[13,15],[12,14],[14,16],[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,29],[28,30],[29,31],[30,32]];
+  ctx.lineWidth=Math.max(3,W2/160);ctx.strokeStyle='#ffe600';
+  L.forEach(([a,b])=>{if(p[a].visibility>.4&&p[b].visibility>.4){ctx.beginPath();ctx.moveTo(p[a].x*W2,p[a].y*H);ctx.lineTo(p[b].x*W2,p[b].y*H);ctx.stroke()}});
   ctx.fillStyle='#fff';
-  [11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{if(p[i].visibility>.4){ctx.beginPath();ctx.arc(p[i].x*W,p[i].y*H,ctx.lineWidth*1.3,0,7);ctx.fill()}});
+  [11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{if(p[i].visibility>.4){ctx.beginPath();ctx.arc(p[i].x*W2,p[i].y*H,ctx.lineWidth*1.3,0,7);ctx.fill()}});
 }
-function count(p){
-  // pick the side the camera sees best
-  const vis=i=>p[i].visibility;
-  const left=vis(11)+vis(13)+vis(15)+vis(23)>=vis(12)+vis(14)+vis(16)+vis(24);
-  const [s,e,w,h,k,a]=left?[11,13,15,23,25,27]:[12,14,16,24,26,28];
-  if(Math.min(vis(s),vis(e),vis(w))<.5){st.textContent='Turn side-on so the camera can see your arm.';return}
-  const el=ang(p[s],p[e],p[w]);
-  const foot=vis(a)>.4?p[a]:p[k];
-  const back=vis(h)>.4?ang(p[s],p[h],foot):180;
-  S.smooth=S.smooth==null?el:S.smooth*.6+el*.4;
-  const E=S.smooth;
-  fill.style.height=Math.max(0,Math.min(100,(UP-E)/(UP-DOWN)*100))+'%';
-  if(S.phase!=='up'||E<UP-10){S.minE=Math.min(S.minE,E);S.minB=Math.min(S.minB,back)}
-  if(S.phase==='up'&&E<HALF)S.phase='going';
-  if(S.phase==='going'&&E<DOWN){S.phase='down';st.textContent='Down — now push up!'}
-  if(E>UP&&S.phase!=='up'){
-    if(S.phase==='going'){S.nos++;flash('No rep — go lower','#ff6b5b');say('No rep')}
-    else if(S.minB<BACK_OK){S.nos++;flash('No rep — keep your back straight','#ff6b5b');say('Back straight')}
-    else{
-      const clean=S.minE<=DEEP&&S.minB>=BACK_CLEAN;
-      S.reps++;S.points+=clean?POINTS.pushup.clean:POINTS.pushup.ok;if(clean)S.clean++;
-      cnt.textContent=S.reps;say(S.reps);flash(clean?'Clean! +2':'+1',clean?'#ffe600':'#fff');
-      st.textContent=`${S.reps} reps · ${S.points} points`;
-    }
-    S.phase='up';S.minE=180;S.minB=180;
+
+/* turn the pose into one number per exercise; every exercise counts as: value falls from 'rest' past 'work', then rises back past 'rest' */
+function measure(p,e){
+  const vis=i=>p[i].visibility,ok=(...a)=>a.every(i=>vis(i)>.5);
+  const arm=()=>{const l=vis(11)+vis(13)+vis(15),r=vis(12)+vis(14)+vis(16);const [s,el,w]=l>=r?[11,13,15]:[12,14,16];return ok(s,el,w)?{v:ang(p[s],p[el],p[w]),s,w}:null};
+  const leg=side=>{const [h,k,a]=side?[23,25,27]:[24,26,28];return ok(h,k,a)?ang(p[h],p[k],p[a]):null};
+  if(e.m==='elbow'){
+    const a=arm();if(!a)return{msg:'Turn side-on so the camera can see your arm.'};
+    const r={v:a.v,back:180};
+    if(e.back){const left=a.s===11,[h,k,an]=left?[23,25,27]:[24,26,28];const foot=vis(an)>.4?p[an]:p[k];if(vis(h)>.4)r.back=ang(p[a.s],p[h],foot)}
+    if(e.chin)r.chin=vis(0)>.4&&p[0].y<Math.min(p[15].y,p[16].y)+0.03;
+    return r;
+  }
+  if(e.m==='knee'){const l=vis(23)+vis(25)+vis(27)>=vis(24)+vis(26)+vis(28);const v=leg(l)??leg(!l);return v==null?{msg:'Make sure your hips, knees and ankles are in view.'}:{v}}
+  if(e.m==='lunge'){const a=leg(true),b=leg(false);const v=[a,b].filter(x=>x!=null);return v.length?{v:Math.min(...v)}:{msg:'Make sure your legs are fully in view.'}}
+  if(e.m==='hip'){const l=vis(11)+vis(23)+vis(25)>=vis(12)+vis(24)+vis(26);const [s,h,k]=l?[11,23,25]:[12,24,26];return ok(s,h,k)?{v:ang(p[s],p[h],p[k])}:{msg:'Make sure your shoulders, hips and knees are in view.'}}
+  if(e.m==='calf'){
+    const hs=[29,30].filter(i=>vis(i)>.4),hp=[23,24].filter(i=>vis(i)>.4);
+    if(!hs.length||!hp.length)return{msg:'Face the phone so your hips and feet are in view.'};
+    const y=hs.reduce((a,i)=>a+p[i].y,0)/hs.length,hy=hp.reduce((a,i)=>a+p[i].y,0)/hp.length,leg=Math.max(.05,y-hy);
+    S.base=S.base==null?y:Math.max(y,S.base*.998+y*.002);
+    return{v:180-((S.base-y)/leg)*400};
   }
 }
-window.__count=count; // used for testing only
-window.__S=()=>S;
+function count(p){
+  const e=EX[cur],r=measure(p,e);
+  if(!r||r.v==null){if(r?.msg)st.textContent=r.msg;return}
+  S.smooth=S.smooth==null?r.v:S.smooth*.6+r.v*.4;
+  const E=S.smooth;
+  fill.style.height=Math.max(0,Math.min(100,(e.rest-E)/(e.rest-e.work)*100))+'%';
+  if(S.phase!=='up'||E<e.rest-10){S.minE=Math.min(S.minE,E);if(r.back!=null)S.minB=Math.min(S.minB,r.back);if(r.chin)S.chin=true}
+  if(S.phase==='up'&&E<e.half)S.phase='going';
+  if(S.phase==='going'&&E<e.work)S.phase='down';
+  if(E>e.rest&&S.phase!=='up'){
+    if(S.phase==='going'){S.nos++;flash('No rep — '+e.short1,'#ff6b5b');say('No rep')}
+    else if(e.back&&S.minB<150){S.nos++;flash('No rep — keep your back straight','#ff6b5b');say('Back straight')}
+    else if(e.chin&&!S.chin){S.nos++;flash('No rep — chin over the bar','#ff6b5b');say('Chin over the bar')}
+    else{
+      const clean=e.clean!=null&&S.minE<=e.clean&&(!e.back||S.minB>=165);
+      S.reps++;S.points+=e.pts[clean?1:0];if(clean)S.clean++;
+      cnt.textContent=S.reps;say(S.reps);flash(clean?`Clean! +${e.pts[1]}`:`+${e.pts[0]}`,clean?'#ffe600':'#fff');
+      const tgt=curTarget();
+      st.textContent=`${e.n}: ${S.reps}${tgt?` of ${tgt}`:''} · ${S.points} points`;
+      if(tgt&&S.reps>=tgt){S.phase='up';say('Done');setTimeout(()=>endSet(false),600);return}
+    }
+    S.phase='up';S.minE=180;S.minB=180;S.chin=false;
+  }
+}
+window.__count=count;window.__S=()=>S;window.__setEx=k=>{cur=k};
 
-$('go').onclick=()=>running?stop():start();
-$('reset').onclick=()=>{S=newSet();S.counting=running;cnt.textContent='0';st.textContent='Reset to 0.'};
-renderAll();
+$('go').onclick=()=>{
+  if(busy)return;
+  if(!camOnFlag)return start();
+  if(W&&W.resting)return endRest();
+  endSet(false);
+};
+$('reset').onclick=()=>{
+  if(W)return endWorkout();
+  if(CO){CO=null;S.counting=false;clearInterval(tick);camOff();st.textContent='Call-out cancelled.';syncControls();return}
+  S=newSet();S.counting=camOnFlag;cnt.textContent='0';st.textContent='Reset to 0.';
+};
+$('ex').onchange=()=>{renderIntro();syncControls()};
+renderAll();syncControls();
 }
 </script>
 </body>
