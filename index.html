@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0b5d63">
+<meta name="apple-mobile-web-app-title" content="Reps">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<meta name="claude:search" content="A phone workout app that uses the camera to count press-ups, with profiles for two people, a weekly points league, head-to-head challenges, streaks, badges, body measurements and goals.">
+<title>Rep counter</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1416;--card:#162225;--ink:#f2f4f3;--teal:#0b5d63;--acc:#ffe600;--dim:#9aa7a8;--bad:#ff6b5b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--teal)}
+h1{margin:0;font-size:20px;font-weight:800;flex:1}
+h2{font-size:26px;line-height:1.1;margin:18px 0 8px}
+h3{font-size:18px;margin:16px 0 6px}
+select,button,input{font:inherit;font-size:16px;border:0;border-radius:10px;min-height:44px;padding:0 14px}
+select,input{background:var(--bg);color:var(--ink);border:1px solid #2f3d40}
+button{background:#2a3436;color:var(--ink);font-weight:700;cursor:pointer}
+button.pri{background:var(--acc);color:#111}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{flex:1;overflow:auto}
+section{display:none;padding:0 16px 24px;max-width:760px;margin:0 auto}
+section.on{display:block}
+.bigrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.ok{color:#7ee081}.warn{color:#ffb547}
+#train.on{display:flex;flex-direction:column;height:100%;padding:0;max-width:none}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#0a1012;border-top:1px solid #223}
+nav button{background:none;border-radius:0;color:var(--dim);font-size:13px;min-height:56px;padding:0 2px}
+nav button.on{color:var(--acc)}
+#stage{position:relative;flex:1;min-height:300px;background:#000;overflow:hidden}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#count{position:absolute;top:8px;left:16px;font-size:clamp(90px,26vw,190px);font-weight:800;line-height:1;color:var(--acc);text-shadow:0 4px 20px #000a}
+#timer{position:absolute;top:16px;right:44px;font-size:44px;font-weight:800;text-shadow:0 2px 10px #000}
+#status{position:absolute;left:16px;right:16px;bottom:12px;font-size:17px;background:#000b;padding:10px 14px;border-radius:10px}
+#bar{position:absolute;right:16px;top:20px;bottom:90px;width:14px;background:#ffffff30;border-radius:7px;overflow:hidden}
+#fill{position:absolute;left:0;right:0;bottom:0;background:var(--acc);height:0}
+#flash{position:absolute;left:16px;top:45%;font-size:30px;font-weight:800;text-shadow:0 2px 10px #000}
+#intro{position:absolute;inset:0;overflow:auto;padding:20px;background:var(--bg)}
+#intro p{margin:6px 0;max-width:62ch;color:#cfd8d8}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:var(--bg)}
+.ctrl>*{flex:1 1 120px}
+.card{background:var(--card);border-radius:14px;padding:14px 16px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>*{flex:1 1 140px}
+.big{font-size:40px;font-weight:800;line-height:1}
+.dim{color:var(--dim);font-size:14px}
+.track{height:16px;background:#ffffff20;border-radius:8px;overflow:hidden;margin:8px 0}
+.track i{display:block;height:100%;background:var(--acc)}
+.who{display:grid;grid-template-columns:7em minmax(0,1fr) 4em;gap:8px;align-items:center;margin:6px 0}
+.who .track{margin:0}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.badge{background:var(--card);border-radius:12px;padding:12px;opacity:.35}
+.badge.got{opacity:1;outline:2px solid var(--acc)}
+.badge b{display:block}
+ul{padding-left:20px;margin:6px 0}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.form label{display:flex;flex-direction:column;font-size:14px;color:var(--dim)}
+.form input{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{min-height:40px;font-size:14px}
+.chips button.on{background:var(--acc);color:#111}
+#chart{width:100%;height:220px;display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.stats .card{margin:0}
+.up{color:#7ee081}.down{color:#7fc8ff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Rep counter</h1><select id="who" aria-label="Who is training"></select></header>
+<main>
+<section id="home" class="on">
+  <h2 id="hello">This week</h2>
+  <p class="dim" id="homeWeek"></p>
+  <div id="hcards"></div>
+  <h3>Goals</h3>
+  <div class="card">
+    <div class="form">
+      <label>Starting weight (kg)<input id="g_w0" type="number" inputmode="decimal" step="0.1"></label>
+      <label>Target weight (kg)<input id="g_wT" type="number" inputmode="decimal" step="0.1"></label>
+      <label>Start date<input id="g_s" type="date"></label>
+      <label>Reach it by<input id="g_e" type="date"></label>
+      <label>Press-ups per week<input id="g_reps" type="number" inputmode="numeric"></label>
+      <label>Training days per week<input id="g_days" type="number" inputmode="numeric" min="1" max="7"></label>
+      <label>Measurement goal<select id="g_mk"><option value="">None</option><option value="waist">Waist</option><option value="chest">Chest</option><option value="arm">Arm</option><option value="thigh">Thigh</option></select></label>
+      <label>Target (cm)<input id="g_mT" type="number" inputmode="decimal" step="0.5"></label>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="gsave">Save goals</button></div>
+  </div>
+</section>
+
+<section id="train">
+  <div id="stage">
+    <video id="vid" playsinline muted></video>
+    <canvas id="cv"></canvas>
+    <div id="count">0</div>
+    <div id="timer"></div>
+    <div id="flash"></div>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="status">Tap Start when you're ready.</div>
+    <div id="intro">
+      <h2>Press-ups</h2>
+      <p>Prop the phone on the floor about 2 metres away, side-on, with your whole body from head to feet in view.</p>
+      <p>A rep counts when your elbows bend to about 90° and straighten again with your back straight. Clean reps (deep, back dead straight) score double. Half reps or sagging hips don't count, and it says "no rep".</p>
+      <div id="pending"></div>
+    </div>
+  </div>
+  <div class="ctrl">
+    <select id="mode" aria-label="Set type"><option value="0">Free set</option><option value="60">60-second set</option><option value="120">2-minute set</option></select>
+    <button id="go" class="pri">Start</button>
+    <button id="reset">Reset</button>
+  </div>
+</section>
+
+<section id="league">
+  <h2>This week's league</h2>
+  <p class="dim" id="weekLbl"></p>
+  <div class="card" id="table"></div>
+  <h3>Handicap — improvement on your own starting level</h3>
+  <div class="card" id="hcap"></div>
+  <h3>Team goal</h3>
+  <div class="card" id="team"></div>
+  <h3>Recent sets</h3>
+  <div class="card" id="log"></div>
+</section>
+
+<section id="chal">
+  <h2>Head-to-head</h2>
+  <div class="card" id="record"></div>
+  <h3>Open challenges</h3>
+  <div id="open"></div>
+  <h3>How it works</h3>
+  <div class="card"><ul>
+    <li>Do a 60-second or 2-minute set. When it finishes you can send it as a challenge.</li>
+    <li>The other person has until midnight to beat it with a set of the same length.</li>
+    <li>Beat it and you win; match it or fall short and the challenger wins. Miss the deadline and it's a forfeit.</li>
+  </ul></div>
+  <h3>Past results</h3>
+  <div class="card" id="past"></div>
+</section>
+
+<section id="body">
+  <h2 id="bodyTitle">Body tracking</h2>
+  <p class="dim">Weigh in once a week, same day and time, ideally first thing in the morning. Measure every 2–4 weeks with a soft tape: chest across the nipples, waist at the belly button, arm at the biggest part of the bicep (relaxed), thigh at the widest part. Use the same side each time.</p>
+  <div class="stats" id="bstats"></div>
+  <h3>Trend</h3>
+  <div class="chips" id="metric"></div>
+  <div class="card"><svg id="chart" role="img" aria-label="Measurement trend"></svg></div>
+  <h3>Add an entry</h3>
+  <div class="card">
+    <div class="form">
+      <label>Date<input id="bdate" type="date"></label>
+      <label>Weight (kg)<input id="b_weight" type="number" inputmode="decimal" step="0.1"></label>
+      <label>Waist (cm)<input id="b_waist" type="number" inputmode="decimal" step="0.5"></label>
+      <label>Chest (cm)<input id="b_chest" type="number" inputmode="decimal" step="0.5"></label>
+      <label>Arm (cm)<input id="b_arm" type="number" inputmode="decimal" step="0.5"></label>
+      <label>Thigh (cm)<input id="b_thigh" type="number" inputmode="decimal" step="0.5"></label>
+    </div>
+    <p class="dim">Fill in only what you measured today; the rest can stay empty.</p>
+    <div class="row"><button class="pri" id="badd">Save entry</button></div>
+  </div>
+  <h3>History</h3>
+  <div class="card" id="bhist"></div>
+</section>
+
+<section id="badges">
+  <h2>Streaks and badges</h2>
+  <div class="row" id="streaks"></div>
+  <div class="badges" id="blist"></div>
+  <h3>Settings</h3>
+  <div class="card">
+    <div class="row"><label>Names <input id="n1"></label><label>&nbsp;<input id="n2"></label></div>
+    <div class="row" style="margin-top:8px"><label>Team goal (reps this month)<input id="tgoal" type="number" inputmode="numeric" min="10"></label><label>Reward<input id="treward"></label></div>
+    <div class="row" style="margin-top:10px"><button id="save" class="pri">Save</button></div>
+    <p class="dim">Scores are saved on this phone. Syncing between two phones comes next.</p>
+  </div>
+</section>
+</main>
+<nav>
+  <button data-t="home" class="on">Home</button>
+  <button data-t="train">Train</button>
+  <button data-t="league">League</button>
+  <button data-t="chal">Versus</button>
+  <button data-t="body">Body</button>
+  <button data-t="badges">Badges</button>
+</nav>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- data ---------- */
+const KEY='repApp.v1';
+const POINTS={pushup:{ok:1,clean:2,name:'Press-ups'}};
+let D;
+try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+D=D||{people:[{id:'p1',name:'Player 1'},{id:'p2',name:'Player 2'}],sets:[],challenges:[],team:{goal:3000,reward:'Pizza night'},current:'p1'};
+D.body=D.body||[];
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+const pname=id=>D.people.find(p=>p.id===id)?.name||'?';
+const other=id=>D.people.find(p=>p.id!==id).id;
+
+const dayKey=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
+const endOfDay=t=>{const d=new Date(t);d.setHours(23,59,59,999);return d.getTime()};
+const monthStart=t=>{const d=new Date(t);return new Date(d.getFullYear(),d.getMonth(),1).getTime()};
+const mine=id=>D.sets.filter(s=>s.who===id);
+if(!D.goals){const t=new Date(),e=new Date(t);e.setMonth(e.getMonth()+2);
+  D.goals={p1:{w0:null,wT:null,s:dayKey(t),e:'',reps:150,days:4,mk:'',mT:null},p2:{w0:null,wT:null,s:dayKey(t),e:'',reps:150,days:4,mk:'',mT:null}}}
+
+/* ---------- streaks, handicap, badges ---------- */
+function streak(id){
+  const days=new Set(mine(id).map(s=>dayKey(s.t)));
+  let n=0,d=new Date();
+  if(!days.has(dayKey(d)))d.setDate(d.getDate()-1); // today not done yet doesn't break it
+  while(days.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}
+  return n;
+}
+function bestStreak(id){
+  const days=[...new Set(mine(id).map(s=>dayKey(s.t)))].sort();
+  let best=0,run=0,prev=null;
+  for(const k of days){const t=new Date(k+'T12:00').getTime();run=prev&&Math.round((t-prev)/864e5)===1?run+1:1;best=Math.max(best,run);prev=t}
+  return best;
+}
+// baseline = best single set during the person's first 7 days
+function baseline(id){
+  const s=mine(id);if(!s.length)return 0;
+  const t0=Math.min(...s.map(x=>x.t));
+  return Math.max(...s.filter(x=>x.t<t0+7*864e5).map(x=>x.reps));
+}
+function weekBest(id,ws){const s=mine(id).filter(x=>x.t>=ws);return s.length?Math.max(...s.map(x=>x.reps)):0}
+function improvement(id){const b=baseline(id),w=weekBest(id,weekStart(Date.now()));return b&&w?Math.round((w-b)/b*100):null}
+
+const BADGES=[
+  {k:'first',n:'First set',d:'Finish your first set',f:id=>mine(id).length>0},
+  {k:'r100',n:'Century',d:'100 press-ups in total',f:id=>total(id)>=100},
+  {k:'r500',n:'Five hundred',d:'500 press-ups in total',f:id=>total(id)>=500},
+  {k:'r1000',n:'One thousand',d:'1,000 press-ups in total',f:id=>total(id)>=1000},
+  {k:'set20',n:'Twenty straight',d:'20 reps in one set',f:id=>mine(id).some(s=>s.reps>=20)},
+  {k:'set40',n:'Forty straight',d:'40 reps in one set',f:id=>mine(id).some(s=>s.reps>=40)},
+  {k:'clean',n:'Clean set',d:'A set of 10+ with every rep clean',f:id=>mine(id).some(s=>s.reps>=10&&s.clean===s.reps)},
+  {k:'s3',n:'On a roll',d:'3-day streak',f:id=>bestStreak(id)>=3},
+  {k:'s7',n:'Perfect week',d:'7-day streak',f:id=>bestStreak(id)>=7},
+  {k:'s30',n:'Iron month',d:'30-day streak',f:id=>bestStreak(id)>=30},
+  {k:'win1',n:'Challenger',d:'Win a head-to-head',f:id=>wins(id)>=1},
+  {k:'win5',n:'Champion',d:'Win 5 head-to-heads',f:id=>wins(id)>=5},
+  {k:'imp25',n:'Getting stronger',d:'Beat your starting best by 25%',f:id=>(improvement(id)??0)>=25},
+  {k:'team',n:'Team player',d:'Hit the team goal together',f:()=>teamTotal()>=D.team.goal},
+];
+const total=id=>mine(id).reduce((a,s)=>a+s.reps,0);
+const teamTotal=()=>D.sets.filter(s=>s.t>=monthStart(Date.now())).reduce((a,s)=>a+s.reps,0);
+
+/* ---------- challenges ---------- */
+function expireChallenges(){
+  const now=Date.now();
+  D.challenges.forEach(c=>{if(c.status==='open'&&now>c.deadline){c.status='done';c.winner=c.from;c.note='forfeit'}});
+}
+const wins=id=>D.challenges.filter(c=>c.status==='done'&&c.winner===id).length;
+const losses=id=>D.challenges.filter(c=>c.status==='done'&&(c.from===id||c.to===id)&&c.winner!==id).length;
+const openFor=id=>D.challenges.filter(c=>c.status==='open'&&c.to===id);
+
+/* ---------- views ---------- */
+function renderWho(){
+  $('who').innerHTML=D.people.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  $('who').value=D.current;
+}
+function renderPending(){
+  const o=openFor(D.current);
+  $('pending').innerHTML=o.length?`<div class="card"><b>${esc(pname(o[0].from))} has challenged you</b><br>Beat ${o[0].score} press-ups in ${o[0].secs} seconds before midnight.<div class="row" style="margin-top:8px"><button class="pri" id="accept">Take the challenge</button></div></div>`:'';
+  if(o.length)$('accept').onclick=()=>{$('mode').value=String(o[0].secs);start()};
+}
+function renderLeague(){
+  const ws=weekStart(Date.now()),we=new Date(ws+6*864e5);
+  $('weekLbl').textContent=`Week of ${new Date(ws).toLocaleDateString('en-NZ',{day:'numeric',month:'short'})} – ${we.toLocaleDateString('en-NZ',{day:'numeric',month:'short'})}. Resets every Monday. Clean reps score 2, other good reps 1.`;
+  const pts=D.people.map(p=>({p,v:mine(p.id).filter(s=>s.t>=ws).reduce((a,s)=>a+s.points,0)})).sort((a,b)=>b.v-a.v);
+  const max=Math.max(1,...pts.map(x=>x.v));
+  $('table').innerHTML=pts.map((x,i)=>`<div class="who"><b>${i===0&&x.v>0?'🏆 ':''}${esc(x.p.name)}</b><div class="track"><i style="width:${x.v/max*100}%"></i></div><b>${x.v}</b></div>`).join('');
+  $('hcap').innerHTML=D.people.map(p=>{const b=baseline(p.id),i=improvement(p.id);
+    return`<div class="who"><b>${esc(p.name)}</b><span class="dim">${b?`Start best ${b} · this week ${weekBest(p.id,ws)||'–'}`:'No sets yet'}</span><b>${i==null?'–':(i>0?'+':'')+i+'%'}</b></div>`}).join('')+
+    `<p class="dim">Your starting level is your best set in your first week. Whoever has improved most on their own start leads.</p>`;
+  const tt=teamTotal(),g=D.team.goal;
+  $('team').innerHTML=`<div class="big">${tt.toLocaleString('en-NZ')} <span class="dim">of ${g.toLocaleString('en-NZ')} this month</span></div><div class="track"><i style="width:${Math.min(100,tt/g*100)}%"></i></div><div class="dim">${tt>=g?'Goal hit! Reward: ':'Reward when you get there: '}${esc(D.team.reward)}</div>`;
+  const recent=D.sets.slice(-12).reverse();
+  $('log').innerHTML=recent.length?recent.map(s=>`<div>${new Date(s.t).toLocaleDateString('en-NZ',{weekday:'short',day:'numeric',month:'short'})} · <b>${esc(pname(s.who))}</b> · ${s.reps} press-ups${s.secs?` in ${s.secs}s`:''} · ${s.clean} clean${s.nos?` · ${s.nos} no-reps`:''}</div>`).join(''):'<span class="dim">No sets yet.</span>';
+}
+function renderChal(){
+  expireChallenges();save();
+  $('record').innerHTML=D.people.map(p=>`<div class="who"><b>${esc(p.name)}</b><span>${wins(p.id)} won · ${losses(p.id)} lost</span><span></span></div>`).join('');
+  const o=D.challenges.filter(c=>c.status==='open');
+  $('open').innerHTML=o.length?o.map(c=>`<div class="card"><b>${esc(pname(c.from))} → ${esc(pname(c.to))}</b>: beat ${c.score} press-ups in ${c.secs}s by midnight ${new Date(c.deadline).toLocaleDateString('en-NZ',{weekday:'short'})}</div>`).join(''):'<div class="card dim">None open. Do a timed set to send one.</div>';
+  const d=D.challenges.filter(c=>c.status==='done').slice(-10).reverse();
+  $('past').innerHTML=d.length?d.map(c=>`<div>${esc(pname(c.from))} ${c.score} v ${esc(pname(c.to))} ${c.reply??'–'} (${c.secs}s) · <b>${esc(pname(c.winner))} won</b>${c.note?' ('+c.note+')':''}</div>`).join(''):'<span class="dim">No results yet.</span>';
+}
+function renderBadges(){
+  $('streaks').innerHTML=D.people.map(p=>`<div class="card"><div class="dim">${esc(p.name)}'s streak</div><div class="big">${streak(p.id)} day${streak(p.id)===1?'':'s'}</div><div class="dim">Best ${bestStreak(p.id)}</div></div>`).join('');
+  const id=D.current;
+  $('blist').innerHTML=`<p class="dim" style="grid-column:1/-1">${esc(pname(id))}'s badges (switch person at the top)</p>`+BADGES.map(b=>`<div class="badge ${b.f(id)?'got':''}"><b>${b.n}</b><span class="dim">${b.d}</span></div>`).join('');
+  $('n1').value=D.people[0].name;$('n2').value=D.people[1].name;$('tgoal').value=D.team.goal;$('treward').value=D.team.reward;
+}
+/* ---------- body tracking ---------- */
+const METRICS=[{k:'weight',n:'Weight',u:'kg'},{k:'waist',n:'Waist',u:'cm'},{k:'chest',n:'Chest',u:'cm'},{k:'arm',n:'Arm',u:'cm'},{k:'thigh',n:'Thigh',u:'cm'}];
+let metric='weight';
+const todayStr=()=>dayKey(Date.now());
+const bodyOf=id=>D.body.filter(b=>b.who===id).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.t-b.t);
+const fmtD=s=>new Date(s+'T12:00').toLocaleDateString('en-NZ',{day:'numeric',month:'short'});
+function renderBody(){
+  const id=D.current,rows=bodyOf(id);
+  $('bodyTitle').textContent=`${pname(id)}'s body tracking`;
+  if(!$('bdate').value)$('bdate').value=todayStr();
+  $('bstats').innerHTML=METRICS.map(m=>{
+    const v=rows.filter(r=>r[m.k]!=null);
+    if(!v.length)return`<div class="card"><div class="dim">${m.n}</div><div class="big">–</div></div>`;
+    const first=v[0][m.k],last=v[v.length-1][m.k],d=Math.round((last-first)*10)/10;
+    return`<div class="card"><div class="dim">${m.n}</div><div class="big">${last}<span class="dim"> ${m.u}</span></div><div class="${d>0?'up':d<0?'down':'dim'}">${v.length>1?(d>0?'+':'')+d+' '+m.u+' since '+fmtD(v[0].date):'First entry'}</div></div>`;
+  }).join('');
+  $('metric').innerHTML=METRICS.map(m=>`<button data-m="${m.k}" class="${m.k===metric?'on':''}">${m.n}</button>`).join('');
+  $('metric').querySelectorAll('button').forEach(b=>b.onclick=()=>{metric=b.dataset.m;renderBody()});
+  drawChart();
+  $('bhist').innerHTML=rows.length?rows.slice().reverse().map(r=>`<div class="row" style="justify-content:space-between"><span><b>${fmtD(r.date)}</b> · ${METRICS.filter(m=>r[m.k]!=null).map(m=>`${m.n.toLowerCase()} ${r[m.k]} ${m.u}`).join(', ')}</span><button data-del="${r.t}" style="flex:0 0 auto">Delete</button></div>`).join(''):'<span class="dim">No entries yet.</span>';
+  $('bhist').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{
+    if(b.dataset.armed){D.body=D.body.filter(x=>String(x.t)!==b.dataset.del);save();renderBody()}
+    else{b.dataset.armed=1;b.textContent='Tap again to delete'}
+  });
+}
+function drawChart(){
+  const svg=$('chart'),W=svg.clientWidth||320,H=220,m=METRICS.find(x=>x.k===metric);
+  const pts=bodyOf(D.current).filter(r=>r[metric]!=null).map(r=>({t:new Date(r.date+'T12:00').getTime(),v:r[metric],d:r.date}));
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  if(pts.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" fill="#9aa7a8" text-anchor="middle" font-size="15">${pts.length?'One more entry and the trend line appears':'No '+m.n.toLowerCase()+' entries yet'}</text>`;return}
+  const L=44,R=14,T=14,B=30;
+  let lo=Math.min(...pts.map(p=>p.v)),hi=Math.max(...pts.map(p=>p.v));const pad=Math.max(.5,(hi-lo)*.15);lo-=pad;hi+=pad;
+  const t0=pts[0].t,t1=pts[pts.length-1].t;
+  const X=t=>L+(t-t0)/(t1-t0||1)*(W-L-R),Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let g='';
+  for(let i=0;i<=3;i++){const v=lo+(hi-lo)*i/3;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ffffff18"/><text x="${L-6}" y="${Y(v)+4}" fill="#9aa7a8" font-size="12" text-anchor="end">${v.toFixed(1)}</text>`}
+  g+=`<text x="${L}" y="${H-8}" fill="#9aa7a8" font-size="12">${fmtD(pts[0].d)}</text><text x="${W-R}" y="${H-8}" fill="#9aa7a8" font-size="12" text-anchor="end">${fmtD(pts[pts.length-1].d)}</text>`;
+  g+=`<polyline fill="none" stroke="#ffe600" stroke-width="3" stroke-linejoin="round" points="${pts.map(p=>X(p.t)+','+Y(p.v)).join(' ')}"/>`;
+  g+=pts.map(p=>`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="4" fill="#ffe600"/>`).join('');
+  g+=`<text x="${L+4}" y="${T+2}" fill="#f2f4f3" font-size="13" dominant-baseline="hanging">${m.n} (${m.u})</text>`;
+  svg.innerHTML=g;
+}
+new ResizeObserver(()=>{if($('body').classList.contains('on'))drawChart()}).observe($('chart'));
+$('badd').onclick=()=>{
+  const e={who:D.current,t:Date.now(),date:$('bdate').value||todayStr()};let any=false;
+  METRICS.forEach(m=>{const v=parseFloat($('b_'+m.k).value);if(!isNaN(v)&&v>0){e[m.k]=v;any=true}});
+  if(!any){$('badd').textContent='Enter at least one number';setTimeout(()=>$('badd').textContent='Save entry',1500);return}
+  D.body.push(e);save();
+  METRICS.forEach(m=>$('b_'+m.k).value='');
+  $('badd').textContent='Saved';setTimeout(()=>$('badd').textContent='Save entry',1200);
+  renderBody();
+};
+/* ---------- home ---------- */
+const DAY=864e5;
+function latestWeight(id,sinceStr){const r=bodyOf(id).filter(b=>b.weight!=null&&(!sinceStr||b.date>=sinceStr));return r.length?r[r.length-1]:null}
+function renderHome(){
+  const id=D.current,g=D.goals[id]||{},ws=weekStart(Date.now()),now=Date.now();
+  const wk=mine(id).filter(s=>s.t>=ws),reps=wk.reduce((a,s)=>a+s.reps,0),days=new Set(wk.map(s=>dayKey(s.t))).size;
+  const daysLeft=7-((new Date().getDay()+6)%7);
+  $('hello').textContent=`${pname(id)}'s week`;
+  $('homeWeek').textContent=`${daysLeft} day${daysLeft===1?'':'s'} left this week · streak ${streak(id)} day${streak(id)===1?'':'s'}`;
+  const bar=(v,t)=>`<div class="track"><i style="width:${t?Math.min(100,v/t*100):0}%"></i></div>`;
+  const cards=[];
+  // weekly targets
+  cards.push(`<div class="card"><div class="bigrow"><b>Press-ups</b><span><span class="big">${reps}</span> <span class="dim">/ ${g.reps||'–'}</span></span></div>${bar(reps,g.reps)}
+    <div class="bigrow"><b>Training days</b><span><span class="big">${days}</span> <span class="dim">/ ${g.days||'–'}</span></span></div>${bar(days,g.days)}
+    <div class="dim">${g.reps&&reps<g.reps?`${g.reps-reps} to go, about ${Math.ceil((g.reps-reps)/daysLeft)} a day`:g.reps?'Weekly target hit!':''}</div></div>`);
+  // weight goal
+  if(g.w0&&g.wT&&g.e){
+    const s=new Date(g.s+'T00:00').getTime(),e=new Date(g.e+'T23:59').getTime();
+    const lw=latestWeight(id,g.s),cur=lw?lw.weight:g.w0;
+    const frac=Math.max(0,Math.min(1,(now-s)/(e-s))),exp=g.w0+(g.wT-g.w0)*frac;
+    const dir=Math.sign(g.wT-g.w0)||1,done=(cur-g.w0)*dir,need=Math.abs(g.wT-g.w0);
+    const onTrack=(cur-exp)*dir>=-0.3;
+    const wksLeft=Math.max(0,Math.round((e-now)/(7*DAY)*10)/10),remaining=Math.round((g.wT-cur)*10)/10;
+    cards.push(`<div class="card"><div class="bigrow"><b>Weight goal</b><span class="dim">${g.w0} → ${g.wT} kg by ${fmtD(g.e)}</span></div>
+      <div class="bigrow"><span class="big">${cur} kg</span><span class="${onTrack?'ok':'warn'}">${lw?(onTrack?'On track':'Behind plan'):'Log a weigh-in'}</span></div>
+      ${bar(Math.max(0,done),need)}
+      <div class="dim">${Math.abs(remaining)>0.05&&(g.wT-cur)*dir>0?`${Math.abs(remaining)} kg to ${dir<0?'lose':'gain'} in ${wksLeft} weeks (about ${(Math.abs(remaining)/Math.max(wksLeft,0.1)).toFixed(1)} kg a week). Plan says ${exp.toFixed(1)} kg today.`:'Goal reached!'}</div></div>`);
+  }else cards.push(`<div class="card dim">No weight goal yet. Set one below.</div>`);
+  // measurement goal
+  if(g.mk&&g.mT){
+    const r=bodyOf(id).filter(b=>b[g.mk]!=null),first=r[0]?.[g.mk],last=r[r.length-1]?.[g.mk];
+    const nm=METRICS.find(m=>m.k===g.mk).n;
+    cards.push(`<div class="card"><div class="bigrow"><b>${nm} goal</b><span class="dim">target ${g.mT} cm</span></div>
+      <div class="big">${last??'–'}<span class="dim"> cm</span></div>${first!=null&&first!==g.mT?bar(Math.max(0,(last-first)/(g.mT-first)),1):''}
+      <div class="dim">${last==null?'Log a measurement in Body.':`${Math.abs(Math.round((g.mT-last)*10)/10)} cm to go`}</div></div>`);
+  }
+  // challenges
+  const oc=D.challenges.filter(c=>c.status==='open'&&(c.to===id||c.from===id));
+  cards.push(`<div class="card"><b>Challenges</b>${oc.length?oc.map(c=>`<div>${c.to===id?`${esc(pname(c.from))} wants you to beat <b>${c.score}</b> in ${c.secs}s, by midnight`:`Waiting on ${esc(pname(c.to))} to beat your ${c.score}`}</div>`).join(''):'<div class="dim">None open. Do a timed set and send one.</div>'}
+    <div class="dim">Record: ${wins(id)} won · ${losses(id)} lost</div></div>`);
+  // league + team
+  const pts=D.people.map(p=>({p,v:mine(p.id).filter(s=>s.t>=ws).reduce((a,s)=>a+s.points,0)})).sort((a,b)=>b.v-a.v);
+  const tt=teamTotal();
+  cards.push(`<div class="card"><b>League this week</b>${pts.map(x=>`<div class="bigrow"><span>${esc(x.p.name)}</span><b>${x.v} pts</b></div>`).join('')}
+    <b style="display:block;margin-top:10px">Team goal this month</b>${bar(tt,D.team.goal)}<div class="dim">${tt.toLocaleString('en-NZ')} of ${D.team.goal.toLocaleString('en-NZ')} · ${esc(D.team.reward)}</div></div>`);
+  $('hcards').innerHTML=cards.join('');
+  // goal form
+  const set=(k,v)=>{$(k).value=v??''};
+  set('g_w0',g.w0);set('g_wT',g.wT);set('g_s',g.s||todayStr());set('g_e',g.e);set('g_reps',g.reps);set('g_days',g.days);set('g_mk',g.mk||'');set('g_mT',g.mT);
+}
+$('gsave').onclick=()=>{
+  const n=k=>{const v=parseFloat($(k).value);return isNaN(v)?null:v};
+  D.goals[D.current]={w0:n('g_w0'),wT:n('g_wT'),s:$('g_s').value||todayStr(),e:$('g_e').value,reps:n('g_reps'),days:n('g_days'),mk:$('g_mk').value,mT:n('g_mT')};
+  save();renderHome();$('gsave').textContent='Saved';setTimeout(()=>$('gsave').textContent='Save goals',1200);
+};
+function renderAll(){renderHome();renderWho();renderPending();renderLeague();renderChal();renderBody();renderBadges()}
+
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,section').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');$(b.dataset.t).classList.add('on');renderAll();
+});
+$('who').onchange=()=>{D.current=$('who').value;save();renderAll()};
+$('save').onclick=()=>{
+  D.people[0].name=$('n1').value.trim()||'Player 1';D.people[1].name=$('n2').value.trim()||'Player 2';
+  D.team.goal=Math.max(10,parseInt($('tgoal').value)||3000);D.team.reward=$('treward').value.trim();
+  save();renderAll();
+};
+
+/* ---------- camera + counting ---------- */
+const vid=$('vid'),cv=$('cv'),ctx=cv.getContext('2d'),st=$('status'),cnt=$('count'),fill=$('fill');
+let landmarker=null,running=false,lastT=-1,stream=null,wake=null,lastSeen=0,endAt=0,tick=null;
+let S; // current set state
+const DOWN=95,UP=155,HALF=130,BACK_OK=150,BACK_CLEAN=165,DEEP=85;
+const newSet=()=>({reps:0,clean:0,nos:0,points:0,phase:'up',minE:180,minB:180,smooth:null});
+S=newSet();
+
+const say=t=>{try{const u=new SpeechSynthesisUtterance(String(t));u.rate=1.1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}};
+const ang=(a,b,c)=>{const r=Math.atan2(c.y-b.y,c.x-b.x)-Math.atan2(a.y-b.y,a.x-b.x);let d=Math.abs(r*180/Math.PI);return d>180?360-d:d};
+const flash=(t,c)=>{$('flash').textContent=t;$('flash').style.color=c;clearTimeout(flash.h);flash.h=setTimeout(()=>$('flash').textContent='',900)};
+
+async function load(){
+  st.textContent='Loading the body-tracking model (first time takes a few seconds)…';
+  const v='0.10.14';
+  const {FilesetResolver,PoseLandmarker}=await import(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${v}/vision_bundle.mjs`);
+  const fs=await FilesetResolver.forVisionTasks(`https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${v}/wasm`);
+  const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:d},runningMode:'VIDEO',numPoses:1});
+  try{landmarker=await PoseLandmarker.createFromOptions(fs,opts('GPU'))}catch(e){landmarker=await PoseLandmarker.createFromOptions(fs,opts('CPU'))}
+}
+
+async function start(){
+  if(running)return;
+  $('intro').style.display='none';
+  S=newSet();cnt.textContent='0';
+  try{
+    if(!landmarker)await load();
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    vid.srcObject=stream;await vid.play();
+    try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  }catch(e){
+    st.textContent='Could not start: '+(e.message||e)+'. Check the camera is allowed for this page.';
+    $('intro').style.display='block';return;
+  }
+  const secs=+$('mode').value;
+  running=true;$('go').textContent='Stop';
+  if(secs){ // countdown then timed set
+    S.counting=false;
+    for(const n of [3,2,1]){$('timer').textContent=n;say(n);await new Promise(r=>setTimeout(r,1000));if(!running)return}
+    say('Go');endAt=Date.now()+secs*1000;S.counting=true;
+    tick=setInterval(()=>{const left=Math.ceil((endAt-Date.now())/1000);$('timer').textContent=left+'s';if(left===10)say('Ten seconds');if(left<=0)stop()},250);
+  }else{S.counting=true;say('Ready');$('timer').textContent=''}
+  st.textContent='Get side-on so your whole body is in view.';
+  requestAnimationFrame(loop);
+}
+
+function stop(){
+  if(!running)return;
+  running=false;clearInterval(tick);$('timer').textContent='';$('go').textContent='Start';
+  stream?.getTracks().forEach(t=>t.stop());stream=null;
+  try{wake?.release()}catch(e){}
+  const secs=+$('mode').value,done=!secs||Date.now()>=endAt-300;
+  if(S.reps>0)finishSet(secs&&done?secs:0);
+  else st.textContent='Stopped. No reps counted.';
+  $('intro').style.display='block';renderAll();
+}
+
+function finishSet(secs){
+  const before=new Set(BADGES.filter(b=>b.f(D.current)).map(b=>b.k));
+  const set={who:D.current,t:Date.now(),ex:'pushup',reps:S.reps,clean:S.clean,nos:S.nos,points:S.points,secs};
+  D.sets.push(set);
+  let msg=`${S.reps} press-ups, ${S.clean} clean, ${S.points} points.`;
+  // answer an open challenge
+  expireChallenges();
+  const c=secs&&D.challenges.find(c=>c.status==='open'&&c.to===D.current&&c.secs===secs);
+  if(c){c.reply=S.reps;c.status='done';c.winner=S.reps>c.score?D.current:c.from;msg+=c.winner===D.current?` You beat ${pname(c.from)}'s ${c.score}!`:` ${pname(c.from)}'s ${c.score} stands.`;say(c.winner===D.current?'You win the challenge':'Challenge lost')}
+  save();
+  const fresh=BADGES.filter(b=>b.f(D.current)&&!before.has(b.k));
+  if(fresh.length)msg+=' New badge: '+fresh.map(b=>b.n).join(', ')+'.';
+  st.textContent=msg;
+  // offer to send a challenge after a timed set
+  const pend=$('pending');
+  if(secs&&!c){
+    pend.innerHTML=`<div class="card"><b>${msg}</b><div class="row" style="margin-top:8px"><button class="pri" id="send">Challenge ${esc(pname(other(D.current)))} to beat ${S.reps}</button></div></div>`;
+    $('send').onclick=()=>{D.challenges.push({id:Date.now(),from:D.current,to:other(D.current),secs,score:set.reps,deadline:endOfDay(Date.now()),status:'open'});save();pend.innerHTML=`<div class="card">Challenge sent. ${esc(pname(other(D.current)))} has until midnight.</div>`};
+  }else pend.innerHTML=`<div class="card"><b>${esc(msg)}</b></div>`;
+}
+
+function loop(){
+  if(!running)return;
+  if(vid.currentTime!==lastT&&vid.videoWidth){
+    lastT=vid.currentTime;
+    const res=landmarker.detectForVideo(vid,performance.now());
+    cv.width=vid.videoWidth;cv.height=vid.videoHeight;
+    ctx.clearRect(0,0,cv.width,cv.height);
+    const p=res.landmarks?.[0];
+    if(p){lastSeen=performance.now();draw(p);if(S.counting)count(p)}
+    else if(performance.now()-lastSeen>1500)st.textContent='Can\'t see you — step back so your whole body is in frame.';
+  }
+  requestAnimationFrame(loop);
+}
+function draw(p){
+  const W=cv.width,H=cv.height,L=[[11,13],[13,15],[12,14],[14,16],[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+  ctx.lineWidth=Math.max(3,W/160);ctx.strokeStyle='#ffe600';
+  L.forEach(([a,b])=>{if(p[a].visibility>.4&&p[b].visibility>.4){ctx.beginPath();ctx.moveTo(p[a].x*W,p[a].y*H);ctx.lineTo(p[b].x*W,p[b].y*H);ctx.stroke()}});
+  ctx.fillStyle='#fff';
+  [11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{if(p[i].visibility>.4){ctx.beginPath();ctx.arc(p[i].x*W,p[i].y*H,ctx.lineWidth*1.3,0,7);ctx.fill()}});
+}
+function count(p){
+  // pick the side the camera sees best
+  const vis=i=>p[i].visibility;
+  const left=vis(11)+vis(13)+vis(15)+vis(23)>=vis(12)+vis(14)+vis(16)+vis(24);
+  const [s,e,w,h,k,a]=left?[11,13,15,23,25,27]:[12,14,16,24,26,28];
+  if(Math.min(vis(s),vis(e),vis(w))<.5){st.textContent='Turn side-on so the camera can see your arm.';return}
+  const el=ang(p[s],p[e],p[w]);
+  const foot=vis(a)>.4?p[a]:p[k];
+  const back=vis(h)>.4?ang(p[s],p[h],foot):180;
+  S.smooth=S.smooth==null?el:S.smooth*.6+el*.4;
+  const E=S.smooth;
+  fill.style.height=Math.max(0,Math.min(100,(UP-E)/(UP-DOWN)*100))+'%';
+  if(S.phase!=='up'||E<UP-10){S.minE=Math.min(S.minE,E);S.minB=Math.min(S.minB,back)}
+  if(S.phase==='up'&&E<HALF)S.phase='going';
+  if(S.phase==='going'&&E<DOWN){S.phase='down';st.textContent='Down — now push up!'}
+  if(E>UP&&S.phase!=='up'){
+    if(S.phase==='going'){S.nos++;flash('No rep — go lower','#ff6b5b');say('No rep')}
+    else if(S.minB<BACK_OK){S.nos++;flash('No rep — keep your back straight','#ff6b5b');say('Back straight')}
+    else{
+      const clean=S.minE<=DEEP&&S.minB>=BACK_CLEAN;
+      S.reps++;S.points+=clean?POINTS.pushup.clean:POINTS.pushup.ok;if(clean)S.clean++;
+      cnt.textContent=S.reps;say(S.reps);flash(clean?'Clean! +2':'+1',clean?'#ffe600':'#fff');
+      st.textContent=`${S.reps} reps · ${S.points} points`;
+    }
+    S.phase='up';S.minE=180;S.minB=180;
+  }
+}
+window.__count=count; // used for testing only
+window.__S=()=>S;
+
+$('go').onclick=()=>running?stop():start();
+$('reset').onclick=()=>{S=newSet();S.counting=running;cnt.textContent='0';st.textContent='Reset to 0.'};
+renderAll();
+}
+</script>
+</body>
+</html>
