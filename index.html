@@ -231,8 +231,10 @@ const EX={
 const CIRCUIT=['pushup','squat','pullup','swing','curl','lunge','tricep','calf'];
 let D;
 try{D=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-D=D||{people:[{id:'p1',name:'Player 1'},{id:'p2',name:'Player 2'}],sets:[],challenges:[],team:{goal:3000,reward:'Pizza night'},current:'p1'};
+D=D||{people:[{id:'p1',name:'Dad'},{id:'p2',name:'Sam'}],sets:[],challenges:[],team:{goal:3000,reward:'Pizza night'},current:'p1'};
 D.body=D.body||[];
+if(D.people[0].name==='Player 1')D.people[0].name='Dad';
+if(D.people[1].name==='Player 2')D.people[1].name='Sam';
 D.workouts=D.workouts||[];
 D.sets.forEach(s=>{s.ex=s.ex||'pushup'});
 D.challenges.forEach(c=>{c.ex=c.ex||'pushup'});
@@ -557,7 +559,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 $('who').onchange=()=>{D.current=$('who').value;save();renderAll()};
 $('save').onclick=()=>{
-  D.people[0].name=$('n1').value.trim()||'Player 1';D.people[1].name=$('n2').value.trim()||'Player 2';
+  D.people[0].name=$('n1').value.trim()||'Dad';D.people[1].name=$('n2').value.trim()||'Sam';
   D.team.goal=Math.max(10,parseInt($('tgoal').value)||3000);D.team.reward=$('treward').value.trim();
   save();renderAll();
 };
