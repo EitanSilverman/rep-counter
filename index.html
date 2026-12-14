@@ -46,7 +46,14 @@ video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;t
 #flash{position:absolute;left:16px;top:45%;font-size:30px;font-weight:800;text-shadow:0 2px 10px #000}
 #intro{position:absolute;inset:0;overflow:auto;padding:20px;background:var(--bg)}
 #intro p{margin:6px 0;max-width:62ch;color:#cfd8d8}
-#intro ol{padding-left:22px;margin:8px 0}#intro li{margin:6px 0}
+#intro ol{padding-left:0;margin:8px 0;list-style:none;counter-reset:s}#intro li{margin:8px 0;display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}
+svg[data-demo]{display:block;background:#162225;border-radius:12px}
+svg[data-demo] polyline,svg[data-demo] line{fill:none;stroke:var(--ink);stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+svg[data-demo] .dl2{stroke:#7d8a8c}svg[data-demo] .dhead{fill:var(--ink)}
+svg[data-demo] .dfloor{stroke:#3a4a4d;stroke-width:2}svg[data-demo] .dbar{stroke:#9aa7a8;stroke-width:3}
+svg[data-demo] .dprop{fill:var(--acc);stroke:var(--acc)}
+.demo-l{width:min(220px,60%);margin:8px 0 12px}.demo-s{width:64px;height:64px}
+#next{position:absolute;right:44px;bottom:84px;width:120px;display:none}#next svg{width:120px;height:120px;border:2px solid var(--acc)}#next div{font-size:13px;text-align:center;text-shadow:0 1px 4px #000}
 .ctrl{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;background:var(--bg)}
 .ctrl>*{flex:1 1 120px}
 .card{background:var(--card);border-radius:14px;padding:14px 16px;margin:10px 0}
@@ -112,6 +119,7 @@ ul{padding-left:20px;margin:6px 0}
     <div id="count">0</div>
     <div id="timer"></div>
     <div id="flash"></div>
+    <div id="next"></div>
     <div id="bar"><div id="fill"></div></div>
     <div id="status">Tap Start when you're ready.</div>
     <div id="intro">
@@ -393,6 +401,55 @@ $('badd').onclick=()=>{
   $('badd').textContent='Saved';setTimeout(()=>$('badd').textContent='Save entry',1200);
   renderBody();
 };
+/* ---------- animated demos: stick-figure poses A <-> B per exercise ---------- */
+const STAND={head:[50,14],sh:[50,24],hip:[50,54],knee:[50,73],foot:[50,92],elbow:[54,39],hand:[57,53]};
+const P=(o,b=STAND)=>Object.assign({},b,o);
+const DEMO={
+ pushup:{floor:1,a:{head:[79,54],sh:[70,58],elbow:[70,73],hand:[70,88],hip:[42,73],knee:[28,80],foot:[14,88]},
+                 b:{head:[79,74],sh:[70,78],elbow:[58,84],hand:[70,88],hip:[42,83],knee:[28,86],foot:[14,88]}},
+ squat:{floor:1,toe:1,bell:1,a:P({elbow:[55,34],hand:[57,29]}),
+                 b:P({head:[47,32],sh:[45,41],elbow:[53,49],hand:[57,44],hip:[33,67],knee:[57,67],foot:[50,92]})},
+ pullup:{bar:1,a:{head:[53,26],sh:[50,32],elbow:[50,21],hand:[50,10],hip:[50,60],knee:[52,77],foot:[46,90]},
+                b:{head:[54,8],sh:[50,19],elbow:[40,22],hand:[50,10],hip:[50,46],knee:[52,63],foot:[46,76]}},
+ swing:{floor:1,toe:1,bell:1,a:{head:[67,41],sh:[59,45],elbow:[53,58],hand:[47,70],hip:[37,58],knee:[46,74],foot:[50,92]},
+                b:{head:[51,15],sh:[50,25],elbow:[63,28],hand:[76,28],hip:[49,54],knee:[50,73],foot:[50,92]}},
+ curl:{floor:1,toe:1,db:1,a:P({elbow:[53,39],hand:[56,55]}),b:P({elbow:[53,39],hand:[63,28]})},
+ tricep:{floor:1,toe:1,db:1,a:P({head:[50,24],sh:[50,33],hip:[50,60],knee:[50,77],elbow:[57,15],hand:[38,25]}),
+                 b:P({head:[50,24],sh:[50,33],hip:[50,60],knee:[50,77],elbow:[51,19],hand:[52,5]})},
+ lunge:{floor:1,toe:1,a:P({knee2:[50,73],foot2:[50,92]}),
+                b:P({head:[47,30],sh:[47,40],elbow:[51,54],hand:[54,66],hip:[46,68],knee:[64,72],foot:[64,92],knee2:[35,89],foot2:[22,92]})},
+ calf:{floor:1,toe:1,a:P({}),b:P({head:[50,7],sh:[50,17],elbow:[54,32],hand:[57,46],hip:[50,47],knee:[50,66],foot:[51,85]})},
+};
+function demoSVG(k,cls='demo'){
+  return `<svg class="${cls}" data-demo="${k}" viewBox="0 0 100 100" role="img" aria-label="How to do ${EX[k].n.toLowerCase()}">
+    ${DEMO[k].floor?'<line x1="4" y1="94" x2="96" y2="94" class="dfloor"/>':''}${DEMO[k].bar?'<line x1="28" y1="10" x2="72" y2="10" class="dbar"/>':''}
+    <polyline class="dl2"/><polyline class="dleg"/><line class="dtorso"/><polyline class="darm"/><circle class="dhead" r="6.5"/>
+    ${DEMO[k].bell?'<g class="dprop"><circle r="5"/><path d="M-3.5 -4 Q0 -10 3.5 -4" fill="none" stroke-width="2.2"/></g>':''}
+    ${DEMO[k].db?'<g class="dprop"><rect x="-6" y="-1.6" width="12" height="3.2" rx="1"/><rect x="-7" y="-4" width="3" height="8" rx="1"/><rect x="4" y="-4" width="3" height="8" rx="1"/></g>':''}
+  </svg>`;
+}
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animateDemos(now){
+  const t0=reduceMotion?1:(1-Math.cos(now/1300*Math.PI))/2; // smooth 0..1..0, about 2.6 s per rep
+  document.querySelectorAll('svg[data-demo]').forEach(svg=>{
+    if(!svg.isConnected||!svg.getClientRects().length)return;
+    const d=DEMO[svg.dataset.demo],t=svg.dataset.t!=null?+svg.dataset.t:svg.dataset.demo==='calf'?Math.min(1,t0*1.4):t0;
+    const g=n=>{const a=d.a[n]||d.a.foot,b=d.b[n]||d.b.foot;return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]};
+    const pt=(...n)=>n.map(x=>g(x).join(',')).join(' ');
+    const toe=f=>{const p=g(f);return d.toe?' '+(p[0]+7)+','+Math.max(p[1],92):''};
+    const q=s=>svg.querySelector(s);
+    q('.dleg').setAttribute('points',pt('hip','knee','foot')+toe('foot'));
+    q('.dl2').setAttribute('points',d.a.knee2?pt('hip','knee2','foot2')+toe('foot2'):'');
+    const [sx,sy]=g('sh'),[hx,hy]=g('hip'),[cx,cy]=g('head'),[px,py]=g('hand');
+    Object.entries({x1:sx,y1:sy,x2:hx,y2:hy}).forEach(([k,v])=>q('.dtorso').setAttribute(k,v));
+    q('.darm').setAttribute('points',pt('sh','elbow','hand'));
+    q('.dhead').setAttribute('cx',cx);q('.dhead').setAttribute('cy',cy);
+    const pr=q('.dprop');if(pr)pr.setAttribute('transform',`translate(${px},${py+(d.bell?4:0)})`);
+  });
+  requestAnimationFrame(animateDemos);
+}
+requestAnimationFrame(animateDemos);
+
 /* ---------- train intro + plan editor ---------- */
 function renderIntro(){
   const c=$('ex').value,id=D.current;
@@ -405,12 +462,12 @@ function renderIntro(){
     const reps=CIRCUIT.reduce((a,k)=>a+targetFor(id,k),0),mins=Math.round((reps*3+CIRCUIT.length*(D.plan.rest+6))*D.plan.rounds/60);
     $('ititle').textContent=`${pname(id)}'s workout`;
     $('ibody').innerHTML=`<p>${D.plan.rounds} rounds of this circuit, ${D.plan.rest} seconds' rest between exercises, about ${mins} minutes. Each set stops by itself when you hit the target, then the rest timer runs and it tells you what's next. Hands-free once you press Start.</p>
-      <ol>${CIRCUIT.map(k=>`<li><b>${EX[k].n}</b> × ${targetFor(id,k)}<br><span class="dim">${EX[k].view}</span></li>`).join('')}</ol>
+      <ol>${CIRCUIT.map(k=>`<li>${demoSVG(k,'demo-s')}<span><b>${EX[k].n}</b> × ${targetFor(id,k)}<br><span class="dim">${EX[k].view}</span></span></li>`).join('')}</ol>
       <p class="dim">Move the phone when the view changes (curls and calf raises especially). Change the targets on Home.</p>`;
   }else{
     const e=EX[c];
     $('ititle').textContent=e.n;
-    $('ibody').innerHTML=`<p><b>Set up:</b> ${e.view}</p><p><b>A rep:</b> ${e.how}</p><p class="dim">Clean reps score extra. Half reps don't count, and it says "no rep".${e.anywhere?' Good one for challenges: no gear needed.':''}</p>`;
+    $('ibody').innerHTML=`${demoSVG(c,'demo-l')}<p><b>Set up:</b> ${e.view}</p><p><b>A rep:</b> ${e.how}</p><p class="dim">Clean reps score extra. Half reps don't count, and it says "no rep".${e.anywhere?' Good one for challenges: no gear needed.':''}</p>`;
   }
 }
 function renderPlan(){
@@ -535,7 +592,8 @@ async function camOn(){
   }catch(e){st.textContent='Could not start: '+(e.message||e)+'. Check the camera is allowed for this page.';return false}
   camOnFlag=true;$('intro').style.display='none';requestAnimationFrame(loop);return true;
 }
-function camOff(){
+function showNext(k,label){const n=$('next');if(!k){n.style.display='none';n.innerHTML='';return}n.innerHTML=demoSVG(k)+`<div>${label}: ${EX[k].n}</div>`;n.style.display='block'}
+function camOff(){showNext(null);
   camOnFlag=false;stream?.getTracks().forEach(t=>t.stop());stream=null;
   try{wake?.release()}catch(e){}wake=null;
   ctx.clearRect(0,0,cv.width,cv.height);$('intro').style.display='block';
@@ -555,11 +613,12 @@ async function beginSet(){
   S=newSet();cnt.textContent='0';fill.style.height='0';
   const e=EX[cur],tgt=curTarget();
   st.textContent=`${CO?pname(D.current)+': ':''}${e.n}${tgt?` — target ${tgt}`:''}. ${e.view}`;
+  showNext(cur,'Up now');
   busy=true;
   for(const n of [3,2,1]){$('timer').textContent=n;say(n);await wait(1000);if(!camOnFlag){busy=false;return}}
   busy=false;
   const secs=W||CO?0:+$('mode').value;
-  say('Go');S.counting=true;S.t0=Date.now();$('timer').textContent=tgt?`/${tgt}`:'';
+  showNext(null);say('Go');S.counting=true;S.t0=Date.now();$('timer').textContent=tgt?`/${tgt}`:'';
   if(secs){endAt=Date.now()+secs*1000;clearInterval(tick);
     tick=setInterval(()=>{const left=Math.ceil((endAt-Date.now())/1000);$('timer').textContent=left+'s';if(left===10)say('Ten seconds');if(left<=0){clearInterval(tick);endSet(true)}},250)}
   syncControls();
@@ -609,7 +668,7 @@ function nextInWorkout(){
   }
   cur=CIRCUIT[W.i];
   const e=EX[cur],tgt=targetFor(D.current,cur);
-  W.resting=true;syncControls();
+  W.resting=true;syncControls();showNext(cur,'Next up');
   let left=D.plan.rest;
   st.textContent=`Rest. Next: ${e.n}, ${tgt} reps (round ${W.round} of ${D.plan.rounds}). ${e.view}`;
   say(`Rest. Next, ${e.short}, ${tgt}`);
