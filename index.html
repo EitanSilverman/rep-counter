@@ -90,6 +90,12 @@ ul{padding-left:20px;margin:6px 0}
   <h2 id="hello">This week</h2>
   <p class="dim" id="homeWeek"></p>
   <div id="hcards"></div>
+  <div class="card" id="helmcard">
+    <p style="margin:0 0 8px">Send the last two weeks of sets to Helm, so they count in your league and streaks there.</p>
+    <div class="row"><button class="pri" id="helmsend">Send to Helm</button></div>
+    <p class="dim" id="helmmsg" style="margin:8px 0 0"></p>
+    <textarea id="helmcode" readonly hidden rows="3" style="width:100%;margin-top:8px;font-size:12px" aria-label="Code to paste into Helm"></textarea>
+  </div>
   <h3>Goals</h3>
   <div class="card">
     <div class="form">
@@ -243,6 +249,19 @@ D.challenges.forEach(c=>{c.ex=c.ex||'pushup'});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
 const pname=id=>D.people.find(p=>p.id===id)?.name||'?';
 const other=id=>D.people.find(p=>p.id!==id).id;
+
+/* ---------- send to Helm ---------- */
+$('helmsend').addEventListener('click',async()=>{
+  const since=Date.now()-14*864e5;
+  const nm=id=>{const n=pname(id);return /^(dad|eitan)$/i.test(n)?'Eitan':/^sam$/i.test(n)?'Sam':n};
+  const sets=D.sets.filter(x=>x.t>=since&&x.reps>0).map(x=>[nm(x.who),x.t,x.ex||'pushup',x.reps,x.points||0]);
+  if(!sets.length){$('helmmsg').textContent='No sets in the last two weeks yet.';return}
+  const code='HELM1 '+btoa(unescape(encodeURIComponent(JSON.stringify({v:1,sets}))));
+  const ta=$('helmcode');ta.value=code;
+  let copied=false;try{await navigator.clipboard.writeText(code);copied=true}catch(e){}
+  if(copied){ta.hidden=true;$('helmmsg').textContent=`Copied ${sets.length} sets. Opening Helm: paste them on the Fitness page.`;setTimeout(()=>{window.open('https://claude.ai/artifact/9rf2QDGikSorNb4iZwkSWD#fit','_blank')},600)}
+  else{ta.hidden=false;ta.select();$('helmmsg').textContent='Copy this code, then paste it into Helm on the Fitness page.'}
+});
 
 const dayKey=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime()};
